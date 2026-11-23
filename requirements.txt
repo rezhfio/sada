@@ -1,0 +1,7 @@
+fastapi==0.165.0
+uvicorn[standard]==0.54.0
+sqlalchemy==2.1.9
+psycopg[binary]==3.3.9
+alembic==1.20.1
+itsdangerous==2.2.0
+python-multipart==0.0.32

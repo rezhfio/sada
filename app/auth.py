@@ -1,0 +1,71 @@
+# -*- coding: utf-8 -*-
+"""
+هویت کاربر جاری (جایگزین request.user جنگو).
+
+Principal = کاربر + پروفایل دانش‌پژوه (member) + پروفایل نیروی انسانی (employee).
+نشست در کوکی امضاشده‌ی «sessionid» نگه داشته می‌شود (stateless).
+"""
+import secrets
+
+from fastapi import Depends, HTTPException, Request
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from .db import get_db
+from .models import Employee, Member, User
+from .security import read_session
+
+SESSION_COOKIE = 'sessionid'
+CSRF_COOKIE = 'csrftoken'
+
+
+class Principal:
+    """کاربر واردشده همراه با پروفایل‌هایش."""
+
+    def __init__(self, user: User, member: Member | None, employee: Employee | None):
+        self.user = user
+        self.member = member
+        self.employee = employee
+
+    is_authenticated = True
+
+    @property
+    def id(self):
+        return self.user.id
+
+    @property
+    def is_superuser(self):
+        return bool(self.user.is_superuser)
+
+
+def load_principal(db: Session, user_id: int) -> Principal | None:
+    """بارگذاری کاربر فعال و پروفایل‌هایش از دیتابیس (یا None)."""
+    user = db.get(User, user_id)
+    if user is None or not user.is_active:
+        return None
+    member = db.scalars(select(Member).where(Member.user_id == user.id)).first()
+    employee = db.scalars(select(Employee).where(Employee.user_id == user.id)).first()
+    return Principal(user, member, employee)
+
+
+def current_principal(request: Request, db: Session = Depends(get_db)) -> Principal | None:
+    """کاربر جاری از روی کوکی نشست؛ اگر وارد نشده باشد None. (در هر درخواست یک‌بار محاسبه می‌شود.)"""
+    cached = getattr(request.state, 'principal', '__unset__')
+    if cached != '__unset__':
+        return cached
+    token = request.cookies.get(SESSION_COOKIE)
+    uid = read_session(token) if token else None
+    principal = load_principal(db, uid) if uid else None
+    request.state.principal = principal
+    return principal
+
+
+def require_login(principal: Principal | None = Depends(current_principal)) -> Principal:
+    """مسیر فقط برای کاربر واردشده (همان پاسخ DRF)."""
+    if principal is None:
+        raise HTTPException(403, 'اطلاعات برای اعتبارسنجی ارسال نشده است.')
+    return principal
+
+
+def new_csrf() -> str:
+    return secrets.token_urlsafe(32)

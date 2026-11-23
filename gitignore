@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.env
+media/
+*.sqlite3
+.venv/

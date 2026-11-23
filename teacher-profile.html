@@ -1,0 +1,1164 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>پیشخوان مدرس - سامانه سدا</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --teal-dark:#0b4b54;
+    --teal:#23848a;
+    --teal-light:#2f9aa0;
+    --gold:#c8a94d;
+    --gold-light:#d8bd6c;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html,body{font-family:'Vazirmatn',Tahoma,sans-serif;width:100%;margin:0;padding:0;}
+  body{background:#f4f6f6;color:#222;min-height:100vh;}
+  a{text-decoration:none;color:inherit;}
+  button{font-family:inherit;}
+
+  a:focus-visible, button:focus-visible, [tabindex]:focus-visible{
+    outline:2px solid var(--gold-light);outline-offset:2px;
+  }
+
+  header.page-header{
+    
+    padding:16px 20px;
+  }
+  /* استایل هدر مثل سایت اصلی خانه کارگر: گرادینت عمودی، خط طلایی نازک زیر هدر، سایه‌ی نرم و الگوی نقطه‌ای ریز */
+  header.page-header{
+    background:linear-gradient(to bottom,#00afbc,#096f7b);
+    box-shadow:0 1px 0 0 rgba(191,171,84,.55),0 10px 24px -12px rgba(8,77,84,.65);
+    position:relative;
+  }
+  /* الگوی نقطه‌ایِ سفیدِ کم‌رنگ روی زمینه‌ی هدر (کلیک‌ها را نمی‌گیرد) */
+  header.page-header::before{
+    content:'';position:absolute;inset:0;pointer-events:none;opacity:.7;
+    background-image:radial-gradient(rgba(255,255,255,.10) 1px,transparent 1px);
+    background-size:18px 18px;
+  }
+  header.page-header > *{position:relative;}
+
+  .header-inner{
+    max-width:1000px;margin:0 auto;
+    display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;
+  }
+  .header-left{display:flex;align-items:center;gap:14px;flex-wrap:wrap;}
+  .brand{color:#fff;font-weight:700;font-size:16px;}
+  .teacher-name-tag{
+    color:#fff;font-size:13px;background:rgba(255,255,255,.16);
+    border-radius:16px;padding:6px 14px;
+  }
+  .header-actions{display:flex;align-items:center;gap:10px;}
+  .back-link, .logout-btn{
+    display:inline-flex;align-items:center;gap:6px;
+    color:#fff;font-size:13px;font-weight:600;
+    background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);
+    border-radius:18px;padding:7px 16px;transition:.15s;
+    min-height:38px;cursor:pointer;
+  }
+  .back-link:hover, .logout-btn:hover{background:rgba(255,255,255,.28);}
+  .back-link svg, .logout-btn svg{width:13px;height:13px;stroke:#fff;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;}
+
+  .page-main{max-width:1000px;margin:0 auto;padding:36px 20px 60px;}
+
+  .state-box{
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:14px;padding:80px 20px;color:#5a6b6b;font-size:14px;
+  }
+  .spinner{
+    width:34px;height:34px;border-radius:50%;
+    border:3px solid #d8e2e2;border-top-color:var(--teal);
+    animation:spin .8s linear infinite;
+  }
+  @keyframes spin{to{transform:rotate(360deg);}}
+
+  .hub-title{font-size:20px;font-weight:800;color:var(--teal-dark);margin-bottom:6px;}
+  .hub-sub{font-size:13.5px;color:#657878;margin-bottom:26px;}
+
+  .summary-row{display:flex;gap:16px;flex-wrap:wrap;margin-bottom:28px;}
+  .summary-card{
+    flex:1;min-width:140px;background:#fff;border:1px solid #e3e9e9;border-radius:14px;
+    padding:18px 20px;text-align:center;
+  }
+  .summary-card .num{font-size:26px;font-weight:800;color:var(--teal-dark);}
+  .summary-card .label{font-size:12.5px;color:#748585;margin-top:4px;}
+
+  .class-list{display:flex;flex-direction:column;gap:14px;}
+  .class-card{
+    background:#fff;border:1px solid #e3e9e9;border-radius:16px;
+    padding:20px 22px;transition:.15s;
+  }
+  .class-card:hover{border-color:var(--teal-light);box-shadow:0 6px 18px rgba(20,60,60,.08);}
+  .class-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;}
+  .class-title{font-size:16px;font-weight:700;color:#1f2a2a;}
+  .class-badges{display:flex;gap:6px;flex-wrap:wrap;}
+  .badge{
+    font-size:11px;font-weight:700;border-radius:8px;padding:4px 10px;white-space:nowrap;
+  }
+  .badge.published{background:#e5f6ea;color:#1e8a4c;}
+  .badge.unpublished{background:#fdeeee;color:#c14848;}
+  .badge.online{background:#eef4ff;color:#2f5bb8;}
+  .class-meta{
+    display:flex;gap:18px;flex-wrap:wrap;margin-top:12px;font-size:12.5px;color:#657878;
+  }
+  .class-meta span{display:flex;align-items:center;gap:5px;}
+  .class-meta svg{width:14px;height:14px;stroke:#8a9c9c;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+  .class-footer{display:flex;align-items:center;justify-content:space-between;margin-top:14px;}
+  .capacity-text{font-size:12.5px;color:#5a6b6b;}
+  .roster-toggle-btn{
+    background:none;border:1px solid var(--teal-light);color:var(--teal);
+    border-radius:9px;padding:7px 14px;font-size:12px;font-weight:700;cursor:pointer;transition:.15s;
+  }
+  .roster-toggle-btn:hover{background:var(--teal);color:#fff;}
+
+  .roster-wrap{margin-top:14px;border-top:1px solid #eef2f2;padding-top:14px;display:none;}
+  .roster-wrap.open{display:block;}
+  .roster-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px;flex-wrap:wrap;}
+  .roster-hint{font-size:11.5px;color:#8a9a9a;}
+  .save-scores-btn{
+    background:var(--teal);color:#fff;border:none;border-radius:9px;
+    padding:8px 16px;font-size:12px;font-weight:700;cursor:pointer;transition:.15s;white-space:nowrap;
+  }
+  .save-scores-btn:hover{background:var(--teal-dark);}
+  .save-scores-btn:disabled{opacity:.6;cursor:default;}
+  .attendance-btn-group{display:flex;gap:6px;flex-wrap:wrap;}
+  .mini-btn{
+    border:1px solid #dfe6e6;background:#fff;color:#5a6b6b;border-radius:8px;
+    padding:6px 10px;font-size:11px;font-weight:700;cursor:pointer;transition:.15s;
+  }
+  .mini-btn.score-btn.active{background:#e5f6ea;border-color:#8fd4a8;color:#1e8a4c;}
+  .mini-btn.absent-btn.active{background:#fdeeee;border-color:#e8a8a8;color:#c14848;}
+  .status-text{font-weight:700;font-size:12px;}
+  .status-text.scored{color:#1e8a4c;}
+  .status-text.absent{color:#c14848;}
+  .status-text.pending{color:#a67c1e;}
+
+  .modal-overlay{
+    position:fixed;inset:0;background:rgba(10,30,30,.45);
+    display:flex;align-items:center;justify-content:center;
+    opacity:0;pointer-events:none;transition:.15s;z-index:1000;padding:20px;
+  }
+  .modal-overlay.open{opacity:1;pointer-events:auto;}
+  .modal-box{background:#fff;border-radius:16px;width:100%;max-width:380px;overflow:hidden;}
+  .modal-head{display:flex;align-items:center;justify-content:space-between;padding:18px 20px;border-bottom:1px solid #eef2f2;}
+  .modal-head h3{font-size:15px;color:#1f2a2a;}
+  .modal-close{background:none;border:none;cursor:pointer;color:#8a9a9a;padding:4px;}
+  .modal-close svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;}
+  .modal-body{padding:20px;}
+  .modal-body .student-name{font-size:13.5px;font-weight:700;color:var(--teal-dark);margin-bottom:14px;}
+  .modal-body label{display:block;font-size:12.5px;font-weight:600;color:#1f2a2a;margin-bottom:8px;}
+  .modal-body input{
+    width:100%;border:1px solid #dfe6e6;border-radius:10px;padding:11px 14px;
+    font-family:inherit;font-size:14px;text-align:center;
+  }
+  .modal-body input:focus{outline:2px solid var(--teal);border-color:var(--teal);}
+  .modal-foot{display:flex;gap:10px;padding:16px 20px;border-top:1px solid #eef2f2;}
+  .modal-foot button{flex:1;border-radius:10px;padding:10px;font-size:13px;font-weight:700;cursor:pointer;border:none;}
+  .modal-foot .btn-cancel{background:#f0f4f4;color:#5a6b6b;}
+  .modal-foot .btn-save{background:var(--teal);color:#fff;}
+  table.roster-table{width:100%;border-collapse:collapse;font-size:12.5px;}
+  table.roster-table thead th{
+    background:#eef4f4;color:#3a4c4c;font-weight:700;font-size:11.5px;
+    padding:9px 8px;text-align:right;
+  }
+  table.roster-table tbody td{padding:9px 8px;border-top:1px solid #eef2f2;color:#2a3838;}
+  .empty-row td{text-align:center;color:#8a9a9a;padding:20px 8px;}
+
+  .empty-classes{
+    background:#fff;border:1px solid #e3e9e9;border-radius:16px;
+    padding:40px 20px;text-align:center;color:#8a9a9a;font-size:13.5px;
+  }
+
+  [hidden]{display:none !important;}
+
+  .qb-section{margin-top:36px;}
+  .qb-bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px;}
+  .qb-bar select{flex:1;min-width:200px;border:1px solid #dfe6e6;border-radius:10px;padding:10px 12px;font-family:inherit;font-size:13.5px;background:#fff;}
+  .qb-btn{background:var(--teal);color:#fff;border:none;border-radius:10px;padding:10px 16px;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;}
+  .qb-btn.light{background:#f0f4f4;color:#3a4c4c;}
+  .qb-btn.danger{background:#fdecec;color:#b42318;}
+  .qb-btn:disabled{opacity:.5;cursor:default;}
+  .qb-item{background:#fff;border:1px solid #e3e9e9;border-radius:14px;padding:16px 18px;margin-bottom:10px;}
+  .qb-q{font-size:14px;font-weight:700;color:#1f2a2a;margin-bottom:8px;line-height:1.8;}
+  .qb-opt{font-size:13px;color:#4a5a5a;padding:3px 0;}
+  .qb-opt.ok{color:#0f7a4a;font-weight:700;}
+  .qb-actions{display:flex;gap:8px;margin-top:10px;}
+  .qb-actions .qb-btn{padding:6px 12px;font-size:12px;}
+  .qb-box{max-width:520px!important;}
+  .qb-box textarea,.qb-box input[type=text]{width:100%;border:1px solid #dfe6e6;border-radius:10px;padding:10px 12px;font-family:inherit;font-size:13.5px;text-align:right;}
+  .qb-box textarea{min-height:80px;resize:vertical;}
+  .qb-optrow{display:flex;align-items:center;gap:8px;margin-top:8px;}
+  .qb-optrow input[type=text]{flex:1;min-width:0;}
+  /* چک‌باکس نباید عرض ۱۰۰٪ مودال را بگیرد، وگرنه فیلد متن گزینه فشرده می‌شود */
+  .qb-optrow input[type=checkbox]{width:20px;height:20px;flex:0 0 auto;padding:0;margin:0;}
+  .qb-err{color:#b42318;font-size:12.5px;margin-top:10px;min-height:16px;}
+  .qb-hint{font-size:12px;color:#7a8a8a;margin-top:6px;}
+  .qb-subtitle{font-size:14px;font-weight:700;color:#1f2a2a;margin:22px 0 10px;display:flex;align-items:center;gap:8px;}
+  .qb-badge{background:var(--teal);color:#fff;border-radius:999px;padding:1px 10px;font-size:12px;}
+  .qb-sendbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:8px;}
+  .qb-item.draft{border-style:dashed;}
+  .qb-status{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700;}
+  .qb-status.pending{background:#fff4d6;color:#8a6100;} .qb-status.approved{background:#e3f6ec;color:#0f7a4a;} .qb-status.rejected{background:#fdecec;color:#b42318;}
+  .qb-sub{background:#fff;border:1px solid #e3e9e9;border-radius:14px;padding:12px 16px;margin-bottom:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between;}
+</style>
+<script>
+/* تبدیل خودکار همه‌ی ارقام لاتین نمایش‌داده‌شده در صفحه به ارقام فارسی
+   (فقط متن‌های نمایشی؛ مقدار فیلدهای ورودی، اسکریپت‌ها و استایل‌ها دست‌نخورده می‌مانند) */
+(function(){
+  var SKIP = {SCRIPT:1, STYLE:1, TEXTAREA:1, INPUT:1, CODE:1, PRE:1, NOSCRIPT:1};
+  var RE = /[0-9]/;
+  function fa(s){ return s.replace(/[0-9]/g, function(d){ return '۰۱۲۳۴۵۶۷۸۹'.charAt(d); }); }
+  // تبدیل یک گره‌ی متنی (در صورت نیاز)
+  function fixText(n){
+    var p = n.parentNode;
+    if(!p || SKIP[p.nodeName] || !RE.test(n.nodeValue)) return;
+    // گزینه‌ی بدون value: پیش از تغییر متن، مقدار اصلی ثابت شود تا منطق صفحه خراب نشود
+    if(p.nodeName === 'OPTION' && !p.hasAttribute('value')) p.setAttribute('value', p.value);
+    n.nodeValue = fa(n.nodeValue);
+  }
+  // تبدیل چند ویژگی‌ی نمایشی (متن راهنما و عنوان)
+  function fixAttrs(el){
+    ['placeholder','title','aria-label'].forEach(function(a){
+      var v = el.getAttribute && el.getAttribute(a);
+      if(v && RE.test(v)) el.setAttribute(a, fa(v));
+    });
+  }
+  function walk(root){
+    if(!root) return;
+    if(root.nodeType === 3){ fixText(root); return; }
+    if(root.nodeType !== 1 || SKIP[root.nodeName]) return;
+    fixAttrs(root);
+    var w = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
+      acceptNode: function(n){ return (n.nodeType === 1 && SKIP[n.nodeName]) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT; }
+    });
+    var n;
+    while((n = w.nextNode())){ if(n.nodeType === 3) fixText(n); else fixAttrs(n); }
+  }
+  function start(){
+    walk(document.body);
+    new MutationObserver(function(ms){
+      ms.forEach(function(m){
+        if(m.type === 'characterData') fixText(m.target);
+        else if(m.type === 'attributes') fixAttrs(m.target);
+        else m.addedNodes.forEach(walk);
+      });
+    }).observe(document.body, {childList:true, subtree:true, characterData:true, attributes:true, attributeFilter:['placeholder','title','aria-label']});
+    // عنوان تب مرورگر
+    if(RE.test(document.title)) document.title = fa(document.title);
+  }
+  if(document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+})();
+</script>
+<style>/* مقیاس کلی صفحه: ۹۵٪ */html{zoom:.95;}</style>
+</head>
+<body>
+
+<header class="page-header">
+  <div class="header-inner">
+    <div class="header-left">
+      <span class="brand">سامانه سدا - خانه کارگر</span>
+      <span class="teacher-name-tag" id="teacherNameTag" hidden></span>
+    </div>
+    <div class="header-actions">
+      <a href="/" class="back-link">
+        <svg viewBox="0 0 24 24"><path d="M5 12h14M5 12l6-6M5 12l6 6"></path></svg>
+        بازگشت به صفحه اصلی
+      </a>
+      <button type="button" class="logout-btn" id="logoutBtn">
+        <svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+        خروج
+      </button>
+    </div>
+  </div>
+</header>
+
+<main class="page-main">
+
+  <div class="state-box" id="loadingState">
+    <div class="spinner"></div>
+    <div>در حال بررسی ورود شما...</div>
+  </div>
+
+  <div id="profileView" hidden>
+    <div class="hub-title">پیشخوان مدرس</div>
+    <div class="hub-sub" id="welcomeLine"></div>
+
+    <div class="summary-row">
+      <div class="summary-card">
+        <div class="num" id="summaryClassCount">۰</div>
+        <div class="label">کلاس فعال</div>
+      </div>
+      <div class="summary-card">
+        <div class="num" id="summaryStudentCount">۰</div>
+        <div class="label">مجموع دانش‌پژوهان</div>
+      </div>
+    </div>
+
+    <div class="hub-title" style="font-size:16px;margin-bottom:16px;">کلاس‌های من</div>
+    <div class="class-list" id="classList">
+      <div class="state-box"><div class="spinner"></div><div>در حال بارگذاری کلاس‌ها...</div></div>
+
+    </div>
+
+    <div class="qb-section" id="qbSection" hidden>
+      <div class="hub-title" style="font-size:16px;margin-bottom:6px;">بانک سوالات</div>
+      <div class="qb-hint" style="margin:0 0 14px;">سؤال‌ها را یکی‌یکی به «پیش‌نویس» اضافه کنید؛ وقتی حداقل ۱۰ سؤال شد، همه را یک‌جا برای مدیر کل بفرستید. بعد از تأیید مدیر، به بانک سوالاتِ همان درس اضافه می‌شوند.</div>
+      <div class="qb-bar">
+        <select id="qbLesson"><option value="">انتخاب درس...</option></select>
+        <button type="button" class="qb-btn" id="qbAddBtn" disabled>+ افزودن سؤال</button>
+      </div>
+
+      <div id="qbDraftBox" hidden>
+        <div class="qb-subtitle">پیش‌نویس شما <span id="qbDraftCount" class="qb-badge">۰</span></div>
+        <div id="qbDraftList"></div>
+        <div class="qb-sendbar">
+          <button type="button" class="qb-btn" id="qbSendBtn">ارسال همه</button>
+          <button type="button" class="qb-btn light" id="qbClearDraft">پاک‌کردن پیش‌نویس</button>
+          <span class="qb-hint" id="qbSendHint"></span>
+        </div>
+      </div>
+
+      <div id="qbSubsBox" hidden>
+        <div class="qb-subtitle">ارسال‌های شما برای این درس</div>
+        <div id="qbSubsList"></div>
+      </div>
+
+      <div class="qb-subtitle">سؤال‌های تأییدشده‌ی بانک این درس</div>
+      <div id="qbList"><div class="empty-classes">یک درس را انتخاب کنید.</div></div>
+    </div>
+  </div>
+
+</main>
+
+<div class="modal-overlay" id="qbModalOverlay">
+  <div class="modal-box qb-box">
+    <div class="modal-head">
+      <h3 id="qbModalTitle">افزودن سؤال</h3>
+      <button class="modal-close" id="qbModalClose" type="button">
+        <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <label for="qbText">متن سؤال</label>
+      <textarea id="qbText" maxlength="1000"></textarea>
+      <label style="margin-top:14px;">گزینه‌ها (۲ تا ۴ گزینه؛ فقط یک گزینه می‌تواند صحیح باشد)</label>
+      <div id="qbOpts"></div>
+      <button type="button" class="qb-btn light" id="qbAddOpt" style="margin-top:10px;">+ گزینه</button>
+      <div class="qb-err" id="qbErr"></div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn-cancel" id="qbModalCancel">انصراف</button>
+      <button type="button" class="btn-save" id="qbModalSave">ذخیره</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="scoreEntryModalOverlay">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3>درج نمره</h3>
+      <button class="modal-close" id="scoreEntryModalClose" type="button">
+        <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div class="student-name" id="scoreEntryStudentName"></div>
+      <label for="scoreEntryInput">نمره (از <span id="scoreEntryMaxLabel">۱۰۰</span>)</label>
+      <input type="text" id="scoreEntryInput" inputmode="numeric" maxlength="3" placeholder="مثلاً ۸۵">
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn-cancel" id="scoreEntryModalCancel">انصراف</button>
+      <button type="button" class="btn-save" id="scoreEntryModalSave">ذخیره</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // آدرس API: وقتی صفحه از خودِ سرور جنگو یا دامنه‌ی واقعی باز شده، همان دامنه استفاده می‌شود (روی سرور واقعی هم کار
+  // می‌کند)؛ فقط وقتی فایل HTML از جای دیگری باز شود (file:// یا Live Server روی پورتی غیر از ۸۰۰۰) به سرور محلی
+  // 127.0.0.1:8000 وصل می‌شود. برای حالتِ خاص، پیش از این اسکریپت می‌شود window.SADA_API_ORIGIN را تنظیم کرد.
+  const API_BASE_URL = (function(){
+    if(window.SADA_API_ORIGIN) return window.SADA_API_ORIGIN + '/api';
+    const isWeb = location.protocol === 'http:' || location.protocol === 'https:';
+    const isLocal = location.hostname === '127.0.0.1' || location.hostname === 'localhost';
+    if(!isWeb || (isLocal && location.port !== '8000')) return 'http://127.0.0.1:8000/api';
+    return location.origin + '/api';
+  })();
+
+  function getCookie(name){
+    const value = `; ${document.cookie}`;
+    const parts = value.split(`; ${name}=`);
+    if(parts.length === 2) return parts.pop().split(';').shift();
+    return null;
+  }
+  function toPersianDigits(n){
+    return String(n).replace(/[0-9]/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]);
+  }
+
+  let CURRENT_PROFILE = null;
+
+  // رفع باگ دکمه‌ی «بازگشت» مرورگر: صفحه از حافظه‌ی برگشت (bfcache) با وضعیت
+  // «در حال بررسی ورود» بازیابی می‌شد و برای همیشه می‌ماند؛ در این حالت صفحه را دوباره بارگذاری می‌کنیم.
+  window.addEventListener('pageshow', function(e){
+    if(e.persisted) window.location.reload();
+  });
+
+  // ---- گارد ورود: این صفحه فقط برای مدرسِ واردشده است ----
+  fetch(`${API_BASE_URL}/auth/me/`, { credentials: 'include' })
+    .then(res => res.ok ? res.json() : null)
+    .then(profile => {
+      if(!profile || !profile.is_employee || profile.employee_role !== 'مدرس'){
+        window.location.replace('/login?type=teacher&returnUrl=' + encodeURIComponent(window.location.pathname));
+        return;
+      }
+      CURRENT_PROFILE = profile;
+      document.getElementById('loadingState').hidden = true;
+      document.getElementById('profileView').hidden = false;
+
+      const fullName = `${profile.first_name || ''} ${profile.last_name || ''}`.trim() || profile.username;
+      document.getElementById('welcomeLine').textContent = `خوش آمدید، ${fullName}`;
+      const tag = document.getElementById('teacherNameTag');
+      tag.textContent = fullName;
+      tag.hidden = false;
+
+      loadMyClasses();
+      qbLoadLessons();
+    })
+    .catch(() => {
+      window.location.replace('/login?type=teacher&returnUrl=' + encodeURIComponent(window.location.pathname));
+    });
+
+  document.getElementById('logoutBtn').addEventListener('click', () => {
+    fetch(`${API_BASE_URL}/auth/logout/`, {
+      method: 'POST', credentials: 'include',
+      headers: { 'X-CSRFToken': getCookie('csrftoken') || '' },
+    }).finally(() => { window.location.replace('/login?type=teacher'); });
+  });
+
+  const DAY_ICON = '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>';
+  const CLOCK_ICON = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>';
+  const PIN_ICON = '<svg viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>';
+  const USERS_ICON = '<svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>';
+
+  let MY_CLASSES = [];
+
+  function loadMyClasses(){
+    const listEl = document.getElementById('classList');
+    fetch(`${API_BASE_URL}/classmgmt/classes/?mine=1`, { credentials: 'include' })
+      .then(res => res.ok ? res.json() : [])
+      .then(list => {
+        MY_CLASSES = list || [];
+        renderSummary();
+        renderClassList();
+      })
+      .catch(() => {
+        listEl.innerHTML = `<div class="empty-classes">خطا در دریافت اطلاعات؛ دوباره تلاش کنید</div>`;
+      });
+  }
+
+  function renderSummary(){
+    document.getElementById('summaryClassCount').textContent = toPersianDigits(MY_CLASSES.length);
+    const totalStudents = MY_CLASSES.reduce((sum, c) => sum + (c.enrolled_count || 0), 0);
+    document.getElementById('summaryStudentCount').textContent = toPersianDigits(totalStudents);
+  }
+
+  function renderClassList(){
+    const listEl = document.getElementById('classList');
+    if(MY_CLASSES.length === 0){
+      listEl.innerHTML = `<div class="empty-classes">در حال حاضر کلاسی به شما اختصاص داده نشده است.</div>`;
+      return;
+    }
+
+    listEl.innerHTML = MY_CLASSES.map((c, i) => `
+      <div class="class-card" data-index="${i}">
+        <div class="class-head">
+          <div class="class-title">${c.name}</div>
+          <div class="class-badges">
+            <span class="badge ${c.is_published ? 'published' : 'unpublished'}">${c.is_published ? 'منتشرشده' : 'عدم انتشار'}</span>
+            ${c.has_online_exam ? '<span class="badge online">آزمون آنلاین</span>' : ''}
+          </div>
+        </div>
+        <div class="class-meta">
+          <span>${PIN_ICON} ${c.department_name || '—'} ${c.branch ? '· ' + c.branch : ''}</span>
+          ${c.day ? `<span>${DAY_ICON} ${c.day}</span>` : ''}
+          ${c.start_time ? `<span>${CLOCK_ICON} ${toPersianDigits(c.start_time)} تا ${toPersianDigits(c.entry_time || '')}</span>` : ''}
+          <span>${USERS_ICON} ${toPersianDigits(c.enrolled_count || 0)} از ${toPersianDigits(c.capacity)} نفر</span>
+        </div>
+        <div class="class-footer">
+          <span class="capacity-text">${c.term_order ? 'دوره ' + toPersianDigits(c.term_order) : ''}</span>
+          <span style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="roster-toggle-btn att-open-btn" data-class-id="${c.id}">حضور و غیاب آنلاین</button>
+            <button type="button" class="roster-toggle-btn" data-index="${i}">مشاهده لیست دانش‌پژوهان</button>
+          </span>
+        </div>
+        <div class="roster-wrap" id="roster-${i}">
+          <div class="roster-toolbar">
+            <span class="roster-hint">برای هر دانش‌پژوه نمره ثبت کنید یا در صورت عدم حضور، غیبت را بزنید.</span>
+            <button type="button" class="save-scores-btn" data-index="${i}">ذخیره نمرات</button>
+          </div>
+          <table class="roster-table">
+            <thead><tr><th>#</th><th>نام</th><th>کد ملی</th><th>وضعیت</th><th style="width:230px;">عملیات</th></tr></thead>
+            <tbody id="rosterBody-${i}"><tr class="empty-row"><td colspan="5">در حال بارگذاری...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    `).join('');
+
+    listEl.querySelectorAll('.roster-toggle-btn:not(.att-open-btn)').forEach(btn => {
+      btn.addEventListener('click', () => toggleRoster(Number(btn.dataset.index)));
+    });
+    // حضور و غیاب آنلاین: جدول چک‌باکسیِ هر جلسه
+    listEl.querySelectorAll('.att-open-btn').forEach(btn => {
+      btn.addEventListener('click', () => SadaAttendance.open(Number(btn.dataset.classId), false));
+    });
+    listEl.querySelectorAll('.save-scores-btn').forEach(btn => {
+      btn.addEventListener('click', () => saveScoresForClass(Number(btn.dataset.index)));
+    });
+  }
+
+  // classIndex -> [{ id, member_name, member_national_id, score, absent }]
+  const rosterData = {};
+  // classIndex -> { enrollmentId: { score, absent } }  (تغییرات محلی تا زدن «ذخیره نمرات»)
+  const pendingScoreChanges = {};
+
+  const loadedRosters = new Set();
+  function toggleRoster(index){
+    const wrap = document.getElementById(`roster-${index}`);
+    wrap.classList.toggle('open');
+    if(wrap.classList.contains('open') && !loadedRosters.has(index)){
+      refreshRoster(index);
+    }
+  }
+
+  function maxScoreFor(index){
+    return MY_CLASSES[index].has_online_exam ? 50 : 100;
+  }
+
+  function renderRosterRows(index){
+    const body = document.getElementById(`rosterBody-${index}`);
+    const visible = rosterData[index] || [];
+    if(visible.length === 0){
+      body.innerHTML = `<tr class="empty-row"><td colspan="5">دانش‌پژوهی ثبت‌نام نکرده است</td></tr>`;
+      return;
+    }
+    const maxScore = maxScoreFor(index);
+    body.innerHTML = visible.map((s, i) => `
+      <tr data-enrollment-id="${s.id}">
+        <td>${toPersianDigits(i + 1)}</td>
+        <td>${s.member_name}</td>
+        <td dir="ltr" style="text-align:right;">${toPersianDigits(s.member_national_id)}</td>
+        <td class="status-cell">${statusPreview(index, s.id, maxScore)}</td>
+        <td>${attendanceButtons(index, s.id)}</td>
+      </tr>
+    `).join('');
+
+    body.querySelectorAll('.score-btn').forEach(btn => {
+      btn.addEventListener('click', () => openScoreEntryModal(Number(btn.dataset.classIndex), btn.dataset.enrollmentId));
+    });
+    body.querySelectorAll('.absent-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const ci = Number(btn.dataset.classIndex);
+        const eid = btn.dataset.enrollmentId;
+        pendingScoreChanges[ci][eid] = { score: 0, absent: true };
+        updateRosterRow(ci, eid);
+      });
+    });
+  }
+
+  function statusPreview(classIndex, enrollmentId, maxScore){
+    const state = pendingScoreChanges[classIndex][enrollmentId] || { score: null, absent: false };
+    if(state.absent) return '<span class="status-text absent">غایب</span>';
+    if(state.score !== null && state.score !== undefined) return `<span class="status-text scored">${toPersianDigits(state.score)} از ${toPersianDigits(maxScore)}</span>`;
+    return '<span class="status-text pending">ثبت‌نشده</span>';
+  }
+
+  function attendanceButtons(classIndex, enrollmentId){
+    const state = pendingScoreChanges[classIndex][enrollmentId] || { score: null, absent: false };
+    return `
+      <div class="attendance-btn-group">
+        <button type="button" class="mini-btn score-btn ${!state.absent ? 'active' : ''}" data-class-index="${classIndex}" data-enrollment-id="${enrollmentId}">درج نمره</button>
+        <button type="button" class="mini-btn absent-btn ${state.absent ? 'active' : ''}" data-class-index="${classIndex}" data-enrollment-id="${enrollmentId}">عدم حضور</button>
+      </div>
+    `;
+  }
+
+  function updateRosterRow(classIndex, enrollmentId){
+    const row = document.querySelector(`#rosterBody-${classIndex} tr[data-enrollment-id="${enrollmentId}"]`);
+    if(!row) return;
+    const maxScore = maxScoreFor(classIndex);
+    row.querySelector('.status-cell').innerHTML = statusPreview(classIndex, enrollmentId, maxScore);
+    row.querySelector('td:last-child').innerHTML = attendanceButtons(classIndex, enrollmentId);
+    row.querySelector('.score-btn').addEventListener('click', () => openScoreEntryModal(classIndex, enrollmentId));
+    row.querySelector('.absent-btn').addEventListener('click', () => {
+      pendingScoreChanges[classIndex][enrollmentId] = { score: 0, absent: true };
+      updateRosterRow(classIndex, enrollmentId);
+    });
+  }
+
+  // ---- مودال درج نمره ----
+  let scoreEntryClassIndex = null;
+  let scoreEntryEnrollmentId = null;
+  const scoreEntryOverlay = document.getElementById('scoreEntryModalOverlay');
+  const scoreEntryInputEl = document.getElementById('scoreEntryInput');
+
+  function openScoreEntryModal(classIndex, enrollmentId){
+    scoreEntryClassIndex = classIndex;
+    scoreEntryEnrollmentId = enrollmentId;
+    const student = (rosterData[classIndex] || []).find(s => String(s.id) === String(enrollmentId));
+    const maxScore = maxScoreFor(classIndex);
+    document.getElementById('scoreEntryStudentName').textContent = student ? student.member_name : '';
+    document.getElementById('scoreEntryMaxLabel').textContent = toPersianDigits(maxScore);
+    const state = pendingScoreChanges[classIndex][enrollmentId] || {};
+    scoreEntryInputEl.value = (!state.absent && state.score !== null && state.score !== undefined) ? toPersianDigits(state.score) : '';
+    scoreEntryOverlay.classList.add('open');
+    scoreEntryInputEl.focus();
+  }
+  function closeScoreEntryModal(){ scoreEntryOverlay.classList.remove('open'); }
+  document.getElementById('scoreEntryModalClose').addEventListener('click', closeScoreEntryModal);
+  document.getElementById('scoreEntryModalCancel').addEventListener('click', closeScoreEntryModal);
+  scoreEntryOverlay.addEventListener('click', (e) => { if(e.target === scoreEntryOverlay) closeScoreEntryModal(); });
+
+  function toEnglishDigits(str){
+    return String(str).replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
+  }
+  scoreEntryInputEl.addEventListener('input', () => {
+    let v = toEnglishDigits(scoreEntryInputEl.value).replace(/[^0-9]/g, '');
+    const maxScore = maxScoreFor(scoreEntryClassIndex);
+    if(v !== '' && Number(v) > maxScore) v = String(maxScore);
+    scoreEntryInputEl.value = v;
+  });
+
+  document.getElementById('scoreEntryModalSave').addEventListener('click', () => {
+    const v = toEnglishDigits(scoreEntryInputEl.value).replace(/[^0-9]/g, '');
+    if(v === ''){
+      alert('لطفاً یک نمره وارد کنید');
+      return;
+    }
+    pendingScoreChanges[scoreEntryClassIndex][scoreEntryEnrollmentId] = { score: Number(v), absent: false };
+    updateRosterRow(scoreEntryClassIndex, scoreEntryEnrollmentId);
+    closeScoreEntryModal();
+  });
+
+  // ---- ذخیره‌ی نمرات یک کلاس: فقط ثبت‌نامی‌هایی که واقعاً تغییر کرده‌اند
+  // ارسال می‌شوند؛ هر کسی که «عدم حضور» بخورد، خودکار وارد سیستم
+  // محرومیت هم می‌شود (دقیقاً همان کاری که پنل مدیر/مسئول انجام می‌دهد) ----
+  function saveScoresForClass(classIndex){
+    const cls = MY_CLASSES[classIndex];
+    const original = rosterData[classIndex] || [];
+    const pending = pendingScoreChanges[classIndex] || {};
+
+    const updates = original.map(s => {
+      const p = pending[s.id] || {};
+      const changed = p.score !== s.score || !!p.absent !== !!s.absent;
+      return { enrollmentId: s.id, memberId: s.member, score: p.score, absent: !!p.absent, changed };
+    }).filter(u => u.changed);
+
+    if(updates.length === 0){
+      alert('تغییری برای ذخیره وجود ندارد');
+      return;
+    }
+
+    const btn = document.querySelector(`.save-scores-btn[data-index="${classIndex}"]`);
+    if(btn) btn.disabled = true;
+
+    Promise.all(updates.map(u => fetch(`${API_BASE_URL}/classmgmt/enrollments/${u.enrollmentId}/`, {
+      method: 'PATCH', credentials: 'include',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken') || '' },
+      body: JSON.stringify({ score: u.score, absent: u.absent }),
+    }).then(res => {
+      if(!res.ok) throw new Error('خطا در ذخیره‌ی نمره');
+      // محرومیتِ غیبت را سرور خودکار ثبت می‌کند
+    })))
+      .then(() => {
+        loadedRosters.delete(classIndex);
+        refreshRoster(classIndex);
+      })
+      .catch(() => alert('خطا در ذخیره‌ی نمرات؛ دوباره تلاش کنید'))
+      .finally(() => { if(btn) btn.disabled = false; });
+  }
+
+  function refreshRoster(index){
+    const cls = MY_CLASSES[index];
+    document.getElementById(`rosterBody-${index}`).innerHTML = `<tr class="empty-row"><td colspan="5">در حال بارگذاری...</td></tr>`;
+    fetch(`${API_BASE_URL}/classmgmt/classes/${cls.id}/students/`, { credentials: 'include' })
+      .then(res => res.ok ? res.json() : [])
+      .then(students => {
+        const visible = (students || []).filter(s => s.class_exists !== false);
+        rosterData[index] = visible;
+        pendingScoreChanges[index] = {};
+        visible.forEach(s => { pendingScoreChanges[index][s.id] = { score: s.score, absent: !!s.absent }; });
+        loadedRosters.add(index);
+        renderRosterRows(index);
+      })
+      .catch(() => {
+        document.getElementById(`rosterBody-${index}`).innerHTML = `<tr class="empty-row"><td colspan="5">خطا در دریافت لیست</td></tr>`;
+      });
+  }
+
+  // ================= بانک سوالات (بر اساس «ویرایش مجوزها») =================
+  // مدرس مستقیم در بانک نمی‌نویسد: سؤال‌ها در «پیش‌نویس» (مرورگر) جمع می‌شوند و یک‌جا
+  // برای مدیر فرستاده می‌شوند؛ بعد از تأیید مدیر زیر همان درس وارد بانک می‌شوند.
+  // دیالوگ‌های خودِ مرورگر جهت متن را LTR می‌گیرند و عدد فارسی اول جمله به سمت چپ می‌پرد؛
+  // علامت راست‌به‌چپ (RLM) اول و آخر پیام، جمله را درست نشان می‌دهد
+  const qbRtl = m => '\u200F' + m + '\u200F';
+  const qbConfirm = m => confirm(qbRtl(m));
+  const qbAlert = m => alert(qbRtl(m));
+  const QB_MAX = 30, QB_MIN = 10;   // حداقل تعداد سؤال برای هر ارسال (باید با MIN_SUBMISSION_QUESTIONS سرور یکی باشد)
+  let QB_LESSONS = [], QB_QUESTIONS = [], QB_DRAFT = [], QB_EDIT_INDEX = null, QB_SUBS = [];
+  const qbEsc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  function qbHeaders(){ return { 'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken') || '' }; }
+  const qbLessonId = () => document.getElementById('qbLesson').value;
+  const qbDraftKey = () => 'sada_qb_draft_' + qbLessonId();
+
+  // ذخیره‌ی پیش‌نویس در مرورگر تا با بستن صفحه از بین نرود (اگر مرورگر اجازه ندهد، فقط در حافظه می‌ماند)
+  function qbDraftLoad(){
+    try { QB_DRAFT = JSON.parse(localStorage.getItem(qbDraftKey()) || '[]') || []; } catch(e){ QB_DRAFT = []; }
+  }
+  function qbDraftSave(){
+    try { localStorage.setItem(qbDraftKey(), JSON.stringify(QB_DRAFT)); } catch(e){}
+  }
+
+  function qbLoadLessons(){
+    // اطمینان از وجود کوکی CSRF برای درخواست‌های ثبت/ویرایش/حذف
+    fetch(`${API_BASE_URL}/auth/csrf/`, { credentials: 'include' }).catch(() => {});
+    fetch(`${API_BASE_URL}/classmgmt/my-lessons/`, { credentials: 'include' })
+      .then(r => r.ok ? r.json() : [])
+      .then(list => {
+        QB_LESSONS = list || [];
+        const sel = document.getElementById('qbLesson');
+        sel.innerHTML = '<option value="">انتخاب درس...</option>' + QB_LESSONS.map(l =>
+          `<option value="${l.id}">${qbEsc(l.name)} (${qbEsc(l.department)})</option>`).join('');
+        const sec = document.getElementById('qbSection');
+        sec.hidden = false;
+        if(!QB_LESSONS.length){
+          document.getElementById('qbList').innerHTML = '<div class="empty-classes">هنوز مجوز درج سؤال برای هیچ درسی به شما داده نشده است.</div>';
+          sel.disabled = true;
+        }
+      }).catch(() => {});
+  }
+
+  // وقتی درس عوض می‌شود: پیش‌نویس همان درس، ارسال‌های قبلی و سؤال‌های تأییدشده‌ی بانک
+  function qbOnLessonChange(){
+    const id = qbLessonId();
+    document.getElementById('qbAddBtn').disabled = !id;
+    document.getElementById('qbDraftBox').hidden = !id;
+    document.getElementById('qbSubsBox').hidden = !id;
+    if(id){ qbDraftLoad(); qbRenderDraft(); qbLoadSubmissions(); }
+    qbLoadQuestions();
+  }
+
+  function qbQuestionHtml(q, i, actions, cls){
+    return `<div class="qb-item ${cls || ''}">
+        <div class="qb-q">${toPersianDigits(i + 1)}. ${qbEsc(q.text)}</div>
+        ${(q.options || []).map(o => `<div class="qb-opt ${o.is_correct ? 'ok' : ''}">${o.is_correct ? '✔' : '○'} ${qbEsc(o.text)}</div>`).join('')}
+        ${actions || ''}
+      </div>`;
+  }
+
+  function qbRenderDraft(){
+    const n = QB_DRAFT.length;
+    document.getElementById('qbDraftCount').textContent = toPersianDigits(n);
+    document.getElementById('qbDraftList').innerHTML = n
+      ? QB_DRAFT.map((q, i) => qbQuestionHtml(q, i, `<div class="qb-actions">
+          <button type="button" class="qb-btn light" data-dedit="${i}">ویرایش</button>
+          <button type="button" class="qb-btn danger" data-ddel="${i}">حذف از پیش‌نویس</button></div>`, 'draft')).join('')
+      : '<div class="empty-classes">هنوز سؤالی به پیش‌نویس اضافه نکرده‌اید.</div>';
+    document.getElementById('qbSendBtn').disabled = n < QB_MIN;
+    document.getElementById('qbClearDraft').disabled = n < 1;
+    // ارسال فقط وقتی ممکن است که حداقل QB_MIN سؤال در پیش‌نویس باشد
+    document.getElementById('qbSendHint').textContent = n < QB_MIN
+      ? `برای ارسال حداقل ${toPersianDigits(QB_MIN)} سؤال لازم است (الان ${toPersianDigits(n)} سؤال؛ ${toPersianDigits(QB_MIN - n)} سؤال دیگر مانده).`
+      : `${toPersianDigits(n)} سؤال آماده‌ی ارسال است.`;
+  }
+
+  function qbLoadQuestions(){
+    const id = qbLessonId();
+    const box = document.getElementById('qbList');
+    if(!id){ box.innerHTML = '<div class="empty-classes">یک درس را انتخاب کنید.</div>'; return; }
+    box.innerHTML = '<div class="state-box"><div class="spinner"></div></div>';
+    fetch(`${API_BASE_URL}/classmgmt/questions/?lesson=${id}`, { credentials: 'include' })
+      .then(r => r.ok ? r.json() : [])
+      .then(list => { QB_QUESTIONS = Array.isArray(list) ? list : (list.results || []); qbRender(); })
+      .catch(() => { box.innerHTML = '<div class="empty-classes">خطا در دریافت سؤال‌ها</div>'; });
+  }
+  function qbRender(){
+    const box = document.getElementById('qbList');
+    box.innerHTML = QB_QUESTIONS.length ? QB_QUESTIONS.map((q, i) => qbQuestionHtml(q, i)).join('')
+      : '<div class="empty-classes">هنوز سؤالی از شما برای این درس تأیید نشده است.</div>';
+  }
+
+  // ارسال‌های قبلیِ همین مدرس برای این درس (در انتظار / تأییدشده / ردشده)
+  function qbLoadSubmissions(){
+    const id = qbLessonId(), box = document.getElementById('qbSubsList');
+    fetch(`${API_BASE_URL}/classmgmt/question-submissions/`, { credentials: 'include' })
+      .then(r => r.ok ? r.json() : [])
+      .then(list => {
+        list = (Array.isArray(list) ? list : (list.results || [])).filter(x => String(x.lesson) === String(id));
+        QB_SUBS = list;
+        const label = { pending: 'در انتظار بررسی', approved: 'تأییدشده', rejected: 'ردشده' };
+        box.innerHTML = list.length ? list.map(x => `<div class="qb-sub">
+            <div>${toPersianDigits(x.count)} سؤال — ${qbEsc(x.created_jalali)}
+              ${x.status === 'approved' ? ` — ${toPersianDigits(x.approved_count)} مورد وارد بانک شد` : ''}
+              ${x.status === 'rejected' && x.note ? `<div class="qb-hint">دلیل: ${qbEsc(x.note)}</div>` : ''}</div>
+            <div><span class="qb-status ${x.status}">${label[x.status] || x.status}</span>
+              ${x.status !== 'approved' ? `<button type="button" class="qb-btn light" style="padding:4px 10px;font-size:12px;margin-right:8px;" data-subback="${x.id}">${x.status === 'pending' ? 'پس‌گرفتن به پیش‌نویس' : 'برگرداندن به پیش‌نویس'}</button><button type="button" class="qb-btn danger" style="padding:4px 10px;font-size:12px;margin-right:6px;" data-subdel="${x.id}">حذف</button>` : ''}</div>
+          </div>`).join('') : '<div class="empty-classes">هنوز چیزی برای این درس ارسال نکرده‌اید.</div>';
+      }).catch(() => {});
+  }
+
+  function qbOptRow(text, correct){
+    const d = document.createElement('div');
+    d.className = 'qb-optrow';
+    d.innerHTML = `<input type="checkbox" class="qb-correct" title="گزینه‌ی صحیح" ${correct ? 'checked' : ''}>
+      <input type="text" class="qb-opttext" maxlength="300" placeholder="متن گزینه" value="${qbEsc(text)}">
+      <button type="button" class="qb-btn light qb-rm" style="padding:6px 10px;">✕</button>`;
+    // فقط یک پاسخ صحیح: با تیک‌زدن یک گزینه، تیک بقیه برداشته می‌شود
+    d.querySelector('.qb-correct').addEventListener('change', ev => {
+      if(ev.target.checked) document.querySelectorAll('#qbOpts .qb-correct').forEach(c => { if(c !== ev.target) c.checked = false; });
+    });
+    d.querySelector('.qb-rm').onclick = () => {
+      if(document.querySelectorAll('#qbOpts .qb-optrow').length > 2) d.remove();
+      else document.getElementById('qbErr').textContent = 'حداقل ۲ گزینه لازم است.';
+    };
+    return d;
+  }
+
+  function qbOpen(index){
+    QB_EDIT_INDEX = index == null ? null : index;
+    const q = index == null ? null : QB_DRAFT[index];
+    document.getElementById('qbModalTitle').textContent = q ? 'ویرایش سؤال پیش‌نویس' : 'افزودن سؤال به پیش‌نویس';
+    document.getElementById('qbText').value = q ? q.text : '';
+    const opts = document.getElementById('qbOpts');
+    opts.innerHTML = '';
+    const src = q ? q.options : [{text:'',is_correct:true},{text:'',is_correct:false}];
+    src.forEach(o => opts.appendChild(qbOptRow(o.text, o.is_correct)));
+    document.getElementById('qbErr').textContent = '';
+    document.getElementById('qbModalOverlay').classList.add('open');
+  }
+  function qbClose(){ document.getElementById('qbModalOverlay').classList.remove('open'); }
+
+  // «ذخیره» فقط به پیش‌نویسِ همین مرورگر اضافه می‌کند؛ هنوز چیزی به سرور نمی‌رود
+  function qbSave(){
+    const err = document.getElementById('qbErr');
+    const text = document.getElementById('qbText').value.trim();
+    const options = [...document.querySelectorAll('#qbOpts .qb-optrow')].map(r => ({
+      text: r.querySelector('.qb-opttext').value.trim(), is_correct: r.querySelector('.qb-correct').checked }));
+    if(!text){ err.textContent = 'متن سؤال را وارد کنید.'; return; }
+    if(options.some(o => !o.text)){ err.textContent = 'متن همه‌ی گزینه‌ها را پر کنید.'; return; }
+    const nc = options.filter(o => o.is_correct).length;
+    if(nc !== 1){ err.textContent = 'دقیقاً یک گزینه باید به‌عنوان پاسخ صحیح علامت بخورد.'; return; }
+    if(QB_EDIT_INDEX == null){
+      if(QB_DRAFT.length >= QB_MAX){ err.textContent = `در هر ارسال حداکثر ${toPersianDigits(QB_MAX)} سؤال مجاز است؛ ابتدا پیش‌نویس را بفرستید.`; return; }
+      QB_DRAFT.push({ text, options });
+    } else {
+      QB_DRAFT[QB_EDIT_INDEX] = { text, options };
+    }
+    qbDraftSave(); qbRenderDraft(); qbClose();
+  }
+
+  // ارسال همه‌ی پیش‌نویس برای مدیر (یک درخواست)
+  function qbSend(){
+    if(QB_DRAFT.length < QB_MIN){ qbAlert(`حداقل ${toPersianDigits(QB_MIN)} سؤال لازم است؛ فعلاً ${toPersianDigits(QB_DRAFT.length)} سؤال دارید.`); return; }
+    if(!qbConfirm(`${toPersianDigits(QB_DRAFT.length)} سوال ارسال شود؟`)) return;
+    const btn = document.getElementById('qbSendBtn');
+    btn.disabled = true;
+    fetch(`${API_BASE_URL}/classmgmt/question-submissions/`, { method: 'POST', credentials: 'include', headers: qbHeaders(),
+        body: JSON.stringify({ lesson: Number(qbLessonId()), questions: QB_DRAFT }) })
+      .then(async r => {
+        if(r.ok){ QB_DRAFT = []; qbDraftSave(); qbRenderDraft(); qbLoadSubmissions(); qbAlert('سؤال‌ها برای مدیر کل ارسال شد. بعد از تأیید، وارد بانک سوالات می‌شوند.'); return; }
+        let d = {}; try { d = await r.json(); } catch(e){}
+        qbAlert(d.detail || 'ارسال انجام نشد؛ دوباره تلاش کنید.');
+      })
+      .catch(() => qbAlert('خطا در ارتباط با سرور.'))
+      .finally(() => { btn.disabled = QB_DRAFT.length < QB_MIN; });
+  }
+
+  document.getElementById('qbLesson').addEventListener('change', qbOnLessonChange);
+  document.getElementById('qbAddBtn').addEventListener('click', () => qbOpen(null));
+  document.getElementById('qbSendBtn').addEventListener('click', qbSend);
+  document.getElementById('qbClearDraft').addEventListener('click', () => {
+    if(QB_DRAFT.length && qbConfirm('همه‌ی سؤال‌های پیش‌نویس پاک شود؟')){ QB_DRAFT = []; qbDraftSave(); qbRenderDraft(); }
+  });
+  document.getElementById('qbAddOpt').addEventListener('click', () => {
+    const opts = document.getElementById('qbOpts');
+    if(opts.querySelectorAll('.qb-optrow').length >= 4){ document.getElementById('qbErr').textContent = 'حداکثر ۴ گزینه مجاز است.'; return; }
+    opts.appendChild(qbOptRow('', false));
+  });
+  document.getElementById('qbModalClose').addEventListener('click', qbClose);
+  document.getElementById('qbModalCancel').addEventListener('click', qbClose);
+  document.getElementById('qbModalSave').addEventListener('click', qbSave);
+  document.getElementById('qbDraftList').addEventListener('click', e => {
+    const ed = e.target.closest('[data-dedit]'), de = e.target.closest('[data-ddel]');
+    if(ed) qbOpen(Number(ed.dataset.dedit));
+    if(de && qbConfirm('این سؤال از پیش‌نویس حذف شود؟')){ QB_DRAFT.splice(Number(de.dataset.ddel), 1); qbDraftSave(); qbRenderDraft(); }
+  });
+  // پس‌گرفتن: دسته از سرور برمی‌دارد و سؤال‌ها به «پیش‌نویس» برمی‌گردند (قابل ویرایش و ارسال دوباره)؛
+  // حذف: دسته و سؤال‌هایش کلاً پاک می‌شود.
+  function qbDeleteSubmission(id){
+    return fetch(`${API_BASE_URL}/classmgmt/question-submissions/${id}/`, { method: 'DELETE', credentials: 'include', headers: qbHeaders() });
+  }
+  document.getElementById('qbSubsList').addEventListener('click', e => {
+    const back = e.target.closest('[data-subback]'), del = e.target.closest('[data-subdel]');
+    if(back){
+      const sub = QB_SUBS.find(x => String(x.id) === back.dataset.subback);
+      if(!sub || !qbConfirm('این دسته پس گرفته شود و سؤال‌هایش به پیش‌نویس برگردد؟')) return;
+      qbDeleteSubmission(sub.id).then(r => {
+        if(!r.ok){ qbAlert('پس‌گرفتن انجام نشد.'); return; }
+        QB_DRAFT = QB_DRAFT.concat(sub.questions);   // سؤال‌ها به انتهای پیش‌نویس اضافه می‌شود
+        qbDraftSave(); qbRenderDraft(); qbLoadSubmissions();
+      }).catch(() => qbAlert('خطا در ارتباط با سرور.'));
+    }
+    if(del && qbConfirm('این دسته با همه‌ی سؤال‌هایش کلاً حذف شود؟ این کار قابل بازگشت نیست.')){
+      qbDeleteSubmission(del.dataset.subdel).then(r => { if(r.ok) qbLoadSubmissions(); else qbAlert('حذف انجام نشد.'); })
+        .catch(() => qbAlert('خطا در ارتباط با سرور.'));
+    }
+  });
+</script>
+<script>
+/* ===== حضور و غیاب آنلاین (ویجت مشترک پنل مدیر، مسئول آموزش و مدرس) ===== */
+(function(){
+  if(window.SadaAttendance) return;
+  // ---- ابزارهای کمکی ----
+  const fa = n => String(n).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]);
+  const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const csrf = () => { const m = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/); return m ? decodeURIComponent(m[1]) : ''; };
+  // آدرس API: اگر ثابت صفحه در دسترس نبود، همان دامنه‌ی فعلی
+  const BASE = (typeof API_BASE_URL !== 'undefined') ? API_BASE_URL : (window.SADA_API_BASE || '/api');
+  const api = (path, body) => fetch(`${BASE}/classmgmt/${path}`, {
+    method: body ? 'POST' : 'GET', credentials: 'include',
+    headers: body ? { 'Content-Type': 'application/json', 'X-CSRFToken': csrf() } : {},
+    body: body ? JSON.stringify(body) : undefined,
+  }).then(async res => ({ res, data: await res.json().catch(() => ({})) }));
+
+  // ---- استایل و ساختار پنجره (یک‌بار ساخته می‌شود) ----
+  const css = document.createElement('style');
+  css.textContent = `
+  .att-ov{position:fixed;inset:0;background:rgba(10,30,32,.55);z-index:99999;display:none;align-items:center;justify-content:center;padding:14px;}
+  .att-ov.open{display:flex;}
+  .att-box{background:#fff;border-radius:16px;width:min(1100px,100%);max-height:92vh;display:flex;flex-direction:column;direction:rtl;font-family:inherit;box-shadow:0 20px 60px rgba(0,0,0,.3);}
+  .att-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px;border-bottom:1px solid #e3e9e9;}
+  .att-head h3{margin:0;font-size:16px;color:#0b4b54;}
+  .att-x{border:0;background:#eef3f3;width:32px;height:32px;border-radius:50%;cursor:pointer;font-size:18px;line-height:1;}
+  .att-sub{padding:8px 18px 0;font-size:12.5px;color:#5b6d6d;line-height:1.9;}
+  .att-body{padding:12px 18px;overflow:auto;flex:1;}
+  .att-tbl{border-collapse:separate;border-spacing:0;font-size:13px;min-width:100%;}
+  .att-tbl th,.att-tbl td{border-bottom:1px solid #edf1f1;padding:7px 9px;text-align:center;white-space:nowrap;background:#fff;}
+  .att-tbl thead th{position:sticky;top:0;background:#f3f8f8;color:#0b4b54;z-index:2;}
+  .att-tbl .att-name{position:sticky;right:0;text-align:right;background:#fff;z-index:1;min-width:150px;}
+  .att-tbl thead .att-name{z-index:3;background:#f3f8f8;}
+  .att-tbl input[type=checkbox]{width:18px;height:18px;cursor:pointer;accent-color:#1d7a7a;}
+  .att-ok{color:#1d7a4a;font-weight:700;} .att-no{color:#c9d3d3;}
+  .att-pct{font-weight:700;color:#0b4b54;}
+  .att-foot{display:flex;gap:10px;flex-wrap:wrap;padding:12px 18px;border-top:1px solid #e3e9e9;align-items:center;}
+  .att-btn{border:0;border-radius:10px;padding:9px 18px;font-family:inherit;font-size:13.5px;font-weight:700;cursor:pointer;background:#1d7a7a;color:#fff;}
+  .att-btn.ghost{background:#eef3f3;color:#2c3c3c;}
+  .att-btn:disabled{opacity:.55;cursor:default;}
+  .att-mini{border:1px solid #d7b7b7;background:#fff;color:#a33;border-radius:6px;font-family:inherit;font-size:11px;padding:1px 6px;cursor:pointer;margin-top:3px;}
+  .att-msg{font-size:13px;color:#5b6d6d;padding:26px 8px;text-align:center;}
+  .att-dirty{font-size:12px;color:#8a6d1f;}
+  @media(max-width:600px){.att-box{max-height:96vh;border-radius:12px;}.att-tbl{font-size:12px;}}`;
+  document.head.appendChild(css);
+  const ov = document.createElement('div');
+  ov.className = 'att-ov';
+  ov.innerHTML = `<div class="att-box" role="dialog" aria-modal="true">
+    <div class="att-head"><h3 id="attTitle">حضور و غیاب آنلاین</h3><button type="button" class="att-x" id="attClose" aria-label="بستن">×</button></div>
+    <div class="att-sub" id="attSub"></div>
+    <div class="att-body" id="attBody"></div>
+    <div class="att-foot" id="attFoot"></div></div>`;
+  document.body.appendChild(ov);
+  const $ = id => document.getElementById(id);
+  let S = null;   // وضعیت پنجره‌ی باز: {data, marks:{enrollmentId:Set}, orig, report}
+  const close = () => { ov.classList.remove('open'); S = null; };
+  $('attClose').addEventListener('click', close);
+  ov.addEventListener('click', e => { if(e.target === ov) close(); });
+
+  // پیام کوتاه شناور (مستقل از توابع صفحه)
+  function toast(t){
+    const el = document.createElement('div'); el.textContent = t;
+    el.style.cssText = 'position:fixed;bottom:26px;left:50%;transform:translateX(-50%);background:#0b4b54;color:#fff;padding:10px 20px;border-radius:10px;font-size:13.5px;z-index:100000;direction:rtl;font-family:inherit;box-shadow:0 6px 20px rgba(0,0,0,.25);';
+    document.body.appendChild(el); setTimeout(() => el.remove(), 2400);
+  }
+
+  function render(){
+    const d = S.data, n = d.sessions, rep = S.report;
+    $('attTitle').textContent = (rep ? 'گزارش حضور و غیاب آنلاین: ' : 'حضور و غیاب آنلاین: ') + d.class_name;
+    $('attSub').textContent = `شعبه‌ی ${d.branch} · ${d.department_name}${d.teacher_name ? ' · مدرس: ' + d.teacher_name : ''} · ${n ? 'تعداد جلسات: ' + fa(n) : ''}`;
+    const body = $('attBody'), foot = $('attFoot');
+    if(!n){ body.innerHTML = '<div class="att-msg">تعداد جلسات این کلاس قابل تشخیص نیست؛ «تعداد جلسات» درس یا روزهای هفته‌ی کلاس را تکمیل کنید.</div>'; foot.innerHTML = '<button type="button" class="att-btn ghost" id="attDone">بستن</button>'; $('attDone').onclick = close; return; }
+    if(!d.students.length){ body.innerHTML = '<div class="att-msg">دانش‌پژوهی در این کلاس ثبت‌نام نکرده است.</div>'; foot.innerHTML = '<button type="button" class="att-btn ghost" id="attDone">بستن</button>'; $('attDone').onclick = close; return; }
+    const cols = d.columns.map(c => c.id), colLabel = {}; d.columns.forEach(c => { colLabel[c.id] = c.label; });
+    const mgr = d.role === 'manager' && !rep;   // فقط مدیر کل: کنسل/جبرانی
+    const head = `<tr><th>#</th><th class="att-name">دانش‌پژوه</th><th>کد ملی</th>${cols.map(c => `<th>${colLabel[c]}${mgr && c <= d.sessions_base ? `<br><button type="button" class="att-mini" data-cancel="${c}" title="کنسل شدن این جلسه برای همه">کنسل</button>` : ''}${rep ? '' : `<br><input type="checkbox" data-all="${c}" title="انتخاب همه‌ی این جلسه"> `}</th>`).join('')}<th>${rep ? 'حضور' : 'جمع'}</th>${rep ? '<th>درصد</th>' : ''}</tr>`;
+    const rows = d.students.map((s, i) => {
+      const set = S.marks[s.enrollment_id];
+      const pct = n ? Math.round(set.size * 100 / n) : 0;
+      return `<tr data-e="${s.enrollment_id}"><td>${fa(i + 1)}</td><td class="att-name">${esc(s.name)}</td><td dir="ltr">${fa(s.national_id)}</td>
+        ${cols.map(c => rep ? `<td>${set.has(c) ? '<span class="att-ok">✓</span>' : '<span class="att-no">—</span>'}</td>`
+          : `<td><input type="checkbox" data-e="${s.enrollment_id}" data-s="${c}" ${set.has(c) ? 'checked' : ''}></td>`).join('')}
+        <td data-cnt>${fa(set.size)} از ${fa(n)}</td>${rep ? `<td class="att-pct">${fa(pct)}٪</td>` : ''}</tr>`;
+    }).join('');
+    body.innerHTML = `<table class="att-tbl"><thead>${head}</thead><tbody>${rows}</tbody></table>`;
+    if(rep){
+      foot.innerHTML = '<button type="button" class="att-btn" id="attXl">خروجی اکسل</button><button type="button" class="att-btn ghost" id="attDone">بستن</button>';
+      $('attXl').onclick = exportExcel; $('attDone').onclick = close; addBack();
+      return;
+    }
+    foot.innerHTML = '<button type="button" class="att-btn" id="attSave">ذخیره‌ی حضور و غیاب</button>' + (mgr ? '<button type="button" class="att-btn ghost" id="attMakeup">+ جلسه جبرانی</button>' + (d.makeup_count ? '<button type="button" class="att-btn ghost" id="attMakeupDel">حذف آخرین جبرانی</button>' : '') : '') + '<button type="button" class="att-btn ghost" id="attDone">بستن</button><span class="att-dirty" id="attDirty"></span>';
+    $('attDone').onclick = close; $('attSave').onclick = save; addBack();
+    if(mgr){
+      $('attMakeup').onclick = () => sessionAction({ action: 'add_makeup' }, 'جلسه‌ی جبرانی برای همه‌ی دانش‌پژوهان اضافه شد');
+      if($('attMakeupDel')) $('attMakeupDel').onclick = () => { if(confirm('آخرین جلسه‌ی جبرانی (با حضورهای ثبت‌شده‌اش) حذف شود؟')) sessionAction({ action: 'remove_makeup' }, 'جلسه‌ی جبرانی حذف شد'); };
+      body.querySelectorAll('[data-cancel]').forEach(b => b.onclick = () => { if(confirm('این جلسه برای همه‌ی دانش‌پژوهان و مدرس کنسل شود؟')) sessionAction({ action: 'cancel', session: Number(b.dataset.cancel) }, 'جلسه کنسل شد'); });
+      if(d.cancelled && d.cancelled.length){
+        const box = document.createElement('div'); box.style.cssText = 'padding:10px 4px;font-size:12.5px;color:#7a5b10;';
+        box.innerHTML = 'جلسه‌های کنسل‌شده: ' + d.cancelled.map(c => `<button type="button" class="att-mini" data-restore="${c.id}">جلسه اصلی ${fa(c.id)} (بازگردانی)</button>`).join(' ');
+        body.appendChild(box);
+        box.querySelectorAll('[data-restore]').forEach(b => b.onclick = () => sessionAction({ action: 'restore', session: Number(b.dataset.restore) }, 'جلسه بازگردانده شد'));
+      }
+    }
+    body.querySelectorAll('input[data-s]').forEach(cb => cb.addEventListener('change', () => {
+      const set = S.marks[cb.dataset.e], s = Number(cb.dataset.s);
+      cb.checked ? set.add(s) : set.delete(s);
+      body.querySelector(`tr[data-e="${cb.dataset.e}"] [data-cnt]`).textContent = `${fa(set.size)} از ${fa(n)}`;
+      updateDirty();
+    }));
+    body.querySelectorAll('input[data-all]').forEach(cb => cb.addEventListener('change', () => {
+      const s = Number(cb.dataset.all);
+      body.querySelectorAll(`input[data-s="${s}"]`).forEach(x => { x.checked = cb.checked; x.dispatchEvent(new Event('change')); });
+    }));
+  }
+  // دکمه‌ی «بازگشت به فهرست» (وقتی از فهرست کلاس‌ها باز شده باشد)
+  function addBack(){
+    if(!S.back) return;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'att-btn ghost'; b.textContent = 'بازگشت به فهرست کلاس‌ها';
+    b.onclick = () => { const f = S.back; S = null; f(); };
+    $('attFoot').insertBefore(b, $('attDone'));
+  }
+  function diff(){
+    const out = [];
+    S.data.students.forEach(s => {
+      const now = S.marks[s.enrollment_id], was = S.orig[s.enrollment_id];
+      for(const i of S.data.columns.map(c => c.id)){
+        if(now.has(i) !== was.has(i)) out.push({ enrollment: s.enrollment_id, session: i, present: now.has(i) });
+      }
+    });
+    return out;
+  }
+  function updateDirty(){ const n = diff().length; const el = $('attDirty'); if(el) el.textContent = n ? `${fa(n)} تغییر ذخیره‌نشده` : ''; }
+  // کنسل/جبرانی (فقط مدیر): بعد از موفقیت، جدول از سرور دوباره خوانده می‌شود
+  function sessionAction(body, okMsg){
+    if(diff().length && !confirm('تغییرهای ذخیره‌نشده‌ی حضور و غیاب از بین می‌رود. ادامه می‌دهید؟')) return;
+    api(`classes/${S.data.class_id}/attendance/sessions/`, body).then(({ res, data }) => {
+      if(!res.ok){ toast(data.detail || 'انجام نشد'); return; }
+      toast(okMsg);
+      const keep = { report: S.report, back: S.back }, id = S.data.class_id;
+      api(`classes/${id}/attendance/`).then(({ res: r2, data: d2 }) => {
+        if(!r2.ok) return;
+        S = { data: d2, report: keep.report, back: keep.back, marks: {}, orig: {} };
+        d2.students.forEach(s => { S.marks[s.enrollment_id] = new Set(s.present); S.orig[s.enrollment_id] = new Set(s.present); });
+        render();
+      });
+    }).catch(() => toast('ارتباط با سرور برقرار نشد'));
+  }
+  function save(){
+    const changes = diff();
+    if(!changes.length){ toast('تغییری برای ذخیره وجود ندارد'); return; }
+    const btn = $('attSave'); btn.disabled = true;
+    api(`classes/${S.data.class_id}/attendance/`, { changes }).then(({ res, data }) => {
+      if(!res.ok){ toast(data.detail || 'ذخیره انجام نشد؛ دوباره تلاش کنید'); return; }
+      S.orig = {}; S.data.students.forEach(s => { S.orig[s.enrollment_id] = new Set(S.marks[s.enrollment_id]); });
+      updateDirty(); toast('حضور و غیاب ذخیره شد');
+    }).catch(() => toast('ارتباط با سرور برقرار نشد')).then(() => { btn.disabled = false; });
+  }
+  function exportExcel(){
+    if(typeof XLSX === 'undefined'){ toast('کتابخانه‌ی اکسل بارگذاری نشده است'); return; }
+    const d = S.data, n = d.sessions;
+    const aoa = [['گزارش حضور و غیاب آنلاین'], ['کلاس', d.class_name], ['شعبه', d.branch], ['دپارتمان', d.department_name], ['مدرس', d.teacher_name || '—'], ['تعداد جلسات', n], [],
+      ['#', 'نام و نام‌خانوادگی', 'کد ملی'].concat(d.columns.map(c => c.label), ['تعداد حضور', 'درصد حضور'])];
+    d.students.forEach((s, i) => {
+      const set = S.marks[s.enrollment_id];
+      aoa.push([i + 1, s.name, String(s.national_id)].concat(d.columns.map(c => set.has(c.id) ? 'حاضر' : 'غایب'), [set.size, n ? Math.round(set.size * 100 / n) : 0]));
+    });
+    const ws = XLSX.utils.aoa_to_sheet(aoa); const wb = XLSX.utils.book_new();
+    wb.Workbook = { Views: [{ RTL: true }] };
+    XLSX.utils.book_append_sheet(wb, ws, 'حضور و غیاب');
+    XLSX.writeFile(wb, `حضور-و-غیاب-${d.class_name}.xlsx`.replace(/[\\\/:*?"<>|]/g, '-'));
+  }
+
+  // report=true: فقط‌خواندنی با درصد و خروجی اکسل
+  window.SadaAttendance = {
+    // فهرست کلاس‌های یک شعبه/دوره داخل همان پنجره؛ با زدن هر کلاس، جدول (یا گزارش) آن باز می‌شود و دکمه‌ی بازگشت به فهرست دارد
+    listClasses(query, report, title){
+      $('attTitle').textContent = title || 'کلاس‌ها'; $('attSub').textContent = '';
+      $('attBody').innerHTML = '<div class="att-msg">در حال بارگذاری…</div>'; $('attFoot').innerHTML = '<button type="button" class="att-btn ghost" id="attDone">بستن</button>';
+      $('attDone').onclick = close; ov.classList.add('open'); S = null;
+      api('attendance/classes/?' + new URLSearchParams(query)).then(({ res, data }) => {
+        if(!res.ok){ $('attBody').innerHTML = `<div class="att-msg">${esc(data.detail || 'دریافت فهرست ممکن نشد')}</div>`; return; }
+        if(!data.length){ $('attBody').innerHTML = '<div class="att-msg">در این دوره کلاسی برای این شعبه ثبت نشده است.</div>'; return; }
+        $('attBody').innerHTML = `<table class="att-tbl"><thead><tr><th>#</th><th class="att-name">کلاس</th><th>دپارتمان</th><th>دوره</th><th>مدرس</th><th>دانش‌پژوه</th><th>جلسات</th><th></th></tr></thead><tbody>${data.map((c, i) => `<tr><td>${fa(i + 1)}</td><td class="att-name">${esc(c.name)}</td><td>${esc(c.department_name)}</td><td>${c.term_label ? fa(c.term_label) : '—'}</td><td>${esc(c.teacher_name || '—')}</td><td>${fa(c.students)}</td><td>${c.sessions ? fa(c.sessions) : '—'}</td><td><button type="button" class="att-btn" data-open="${c.id}">${report ? 'گزارش' : 'حضور و غیاب'}</button></td></tr>`).join('')}</tbody></table>`;
+        $('attBody').querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () =>
+          window.SadaAttendance.open(Number(b.dataset.open), report, () => window.SadaAttendance.listClasses(query, report, title))));
+      }).catch(() => { $('attBody').innerHTML = '<div class="att-msg">ارتباط با سرور برقرار نشد</div>'; });
+    },
+    open(classId, report, back){
+      $('attTitle').textContent = 'حضور و غیاب آنلاین'; $('attSub').textContent = '';
+      $('attBody').innerHTML = '<div class="att-msg">در حال بارگذاری…</div>'; $('attFoot').innerHTML = '';
+      ov.classList.add('open');
+      api(`classes/${classId}/attendance/`).then(({ res, data }) => {
+        if(!res.ok){ $('attBody').innerHTML = `<div class="att-msg">${esc(data.detail || 'دریافت اطلاعات ممکن نشد')}</div>`; return; }
+        S = { data, report: !!report, back, marks: {}, orig: {} };
+        data.students.forEach(s => { S.marks[s.enrollment_id] = new Set(s.present); S.orig[s.enrollment_id] = new Set(s.present); });
+        render();
+      }).catch(() => { $('attBody').innerHTML = '<div class="att-msg">ارتباط با سرور برقرار نشد</div>'; });
+    },
+    api, esc, fa, BASE,
+  };
+})();
+
+</script>
+<!-- تأییدیه‌ی خروج: قبل از خروج از حساب، پاپ‌آپ «بله / خیر» نشان داده می‌شود -->
+<style>
+  .lo-ov{position:fixed;inset:0;background:rgba(8,40,44,.55);display:none;align-items:center;justify-content:center;z-index:100000;padding:16px;}
+  .lo-ov.open{display:flex;}
+  .lo-box{background:#fff;border-radius:16px;padding:26px 24px 20px;max-width:360px;width:100%;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.3);font-family:inherit;direction:rtl;}
+  .lo-box h4{font-size:16px;font-weight:800;color:#0b4b54;margin:0 0 8px;}
+  .lo-box p{font-size:14px;color:#3b5153;line-height:1.9;margin:0 0 18px;}
+  .lo-actions{display:flex;gap:10px;justify-content:center;}
+  .lo-actions button{font-family:inherit;font-size:14px;font-weight:700;border:none;border-radius:10px;padding:10px 28px;cursor:pointer;}
+  .lo-yes{background:#c0392b;color:#fff;}
+  .lo-no{background:#e6eeee;color:#0b4b54;}
+</style>
+<div class="lo-ov" id="loOverlay" role="dialog" aria-modal="true" aria-labelledby="loTitle">
+  <div class="lo-box">
+    <h4 id="loTitle">خروج از پنل</h4>
+    <p>آیا از خروج از پنل خود مطمئن هستید؟</p>
+    <div class="lo-actions"><button type="button" class="lo-yes" id="loYes">بله</button><button type="button" class="lo-no" id="loNo">خیر</button></div>
+  </div>
+</div>
+<script>
+  // هر کلیک روی «خروج» (دسکتاپ یا موبایل) اول متوقف می‌شود؛ فقط با «بله» همان کلیک دوباره اجرا می‌شود
+  (function(){
+    var ov = document.getElementById('loOverlay'), pending = null, ok = false;
+    document.addEventListener('click', function(e){
+      var b = e.target.closest && e.target.closest('#logoutBtn, #logoutBtnMobile');
+      if(!b) return;
+      if(ok) return;                          // کلیکِ تأییدشده (و کلیک‌های زنجیره‌ایِ همان خروج، مثل دکمه‌ی موبایل): handler اصلیِ خروج اجرا شود
+      e.stopImmediatePropagation(); e.preventDefault();
+      pending = b; ov.classList.add('open');
+    }, true);
+    document.getElementById('loNo').addEventListener('click', function(){ ov.classList.remove('open'); pending = null; });
+    ov.addEventListener('click', function(e){ if(e.target === ov){ ov.classList.remove('open'); pending = null; } });
+    document.addEventListener('keydown', function(e){ if(e.key === 'Escape'){ ov.classList.remove('open'); pending = null; } });
+    document.getElementById('loYes').addEventListener('click', function(){
+      ov.classList.remove('open');
+      if(pending){ ok = true; var b = pending; pending = null; b.click(); setTimeout(function(){ ok = false; }, 0); }
+    });
+  })();
+</script>
+<script src="sada-select.js"></script>
+</body>
+</html>

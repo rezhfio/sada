@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ورود مدرسین - سامانه سدا</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --teal-dark:#0b4b54;
+    --teal:#23848a;
+    --teal-light:#2f9aa0;
+    --gold:#c8a94d;
+    --gold-light:#d8bd6c;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html,body{font-family:'Vazirmatn',Tahoma,sans-serif;width:100%;margin:0;padding:0;}
+  body{
+    background:linear-gradient(180deg,#eef8f6,#f7fbfa 40%,#fff);
+    color:#222;
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:40px 16px;
+  }
+  a{text-decoration:none;color:inherit;}
+
+  .login-wrap{
+    width:100%;
+    max-width:420px;
+    text-align:center;
+  }
+
+  .login-icon{
+    width:56px;height:56px;border-radius:16px;
+    background:linear-gradient(160deg,var(--gold-light),var(--gold));
+    display:flex;align-items:center;justify-content:center;
+    margin:0 auto 16px;
+    box-shadow:0 6px 16px rgba(200,169,77,.3);
+  }
+  .login-icon svg{width:26px;height:26px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+
+  .login-breadcrumb{
+    display:flex;align-items:center;justify-content:center;gap:10px;
+    font-size:12.5px;color:#8a9c9c;margin-bottom:18px;
+  }
+  .login-breadcrumb::before,
+  .login-breadcrumb::after{
+    content:"";width:28px;height:1px;background:#d8e4e4;
+  }
+
+  .login-wrap h1{
+    font-size:21px;font-weight:800;color:var(--teal-dark);margin-bottom:8px;
+  }
+  .login-wrap > p.subtitle{
+    font-size:13px;color:#6b7d7d;margin-bottom:26px;line-height:1.8;
+  }
+
+  .login-card{
+    background:#fff;
+    border-radius:18px;
+    padding:26px 24px 24px;
+    box-shadow:0 10px 30px rgba(11,75,84,.08);
+    text-align:right;
+  }
+
+  .login-field{margin-bottom:16px;}
+  .login-field label{
+    display:block;font-size:12.5px;font-weight:700;color:var(--teal-dark);margin-bottom:8px;
+  }
+  .login-field .input-wrap{position:relative;}
+  .login-field input{
+    width:100%;padding:12px 14px;border-radius:10px;
+    border:1.5px solid #e2eaea;background:#fbfdfd;
+    font-family:inherit;font-size:13.5px;color:#222;
+    text-align:right;
+    transition:border-color .15s, background .15s;
+  }
+  .login-field input:focus{outline:none;border-color:var(--gold);background:#fff;}
+  .login-field .toggle-pass{
+    position:absolute;left:12px;top:50%;transform:translateY(-50%);
+    background:none;border:none;cursor:pointer;color:#9fb3b3;
+    display:flex;align-items:center;justify-content:center;padding:2px;
+  }
+  .login-field .toggle-pass svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+
+  .login-links-row{
+    display:flex;align-items:center;justify-content:flex-end;
+    font-size:12px;margin-bottom:18px;
+  }
+  .login-links-row a{color:#8a9c9c;font-weight:500;}
+  .login-links-row a:hover{color:var(--teal);}
+
+  .login-hint{
+    display:flex;align-items:flex-start;gap:8px;
+    background:#fdf9ee;border:1px solid #f0e3bf;border-radius:10px;
+    padding:12px 14px;margin-bottom:20px;
+    font-size:11.5px;line-height:2;color:#5a4d2c;text-align:right;
+  }
+  .login-hint svg{width:16px;height:16px;stroke:var(--gold);fill:none;stroke-width:2;flex-shrink:0;margin-top:3px;}
+  .login-hint b{color:#7a651f;font-weight:700;}
+
+  .login-error{
+    font-size:12px;color:#c0392b;background:#fdecea;
+    border-radius:8px;padding:9px 12px;margin-bottom:16px;text-align:right;
+  }
+
+  .login-submit{
+    width:100%;
+    font-family:inherit;font-size:14.5px;font-weight:700;
+    color:#fff;background:linear-gradient(180deg,var(--gold-light),var(--gold));
+    border:none;border-radius:12px;padding:13px 16px;cursor:pointer;
+    transition:filter .15s, transform .1s;
+  }
+  .login-submit:hover{filter:brightness(1.05);}
+  .login-submit:active{transform:translateY(1px);}
+  .login-submit:disabled{opacity:.6;cursor:not-allowed;}
+
+  .login-below{
+    margin-top:24px;font-size:12.5px;color:#5c6e6e;line-height:2.1;
+  }
+  .login-below a{color:var(--teal);font-weight:700;}
+  .login-below a:hover{text-decoration:underline;}
+
+  @media (max-width:480px){
+    .login-card{padding:22px 18px 20px;}
+  }
+</style>
+<script>
+/* تبدیل خودکار همه‌ی ارقام لاتین نمایش‌داده‌شده در صفحه به ارقام فارسی
+   (فقط متن‌های نمایشی؛ مقدار فیلدهای ورودی، اسکریپت‌ها و استایل‌ها دست‌نخورده می‌مانند) */
+(function(){
+  var SKIP = {SCRIPT:1, STYLE:1, TEXTAREA:1, INPUT:1, CODE:1, PRE:1, NOSCRIPT:1};
+  var RE = /[0-9]/;
+  function fa(s){ return s.replace(/[0-9]/g, function(d){ return '۰۱۲۳۴۵۶۷۸۹'.charAt(d); }); }
+  // تبدیل یک گره‌ی متنی (در صورت نیاز)
+  function fixText(n){
+    var p = n.parentNode;
+    if(!p || SKIP[p.nodeName] || !RE.test(n.nodeValue)) return;
+    // گزینه‌ی بدون value: پیش از تغییر متن، مقدار اصلی ثابت شود تا منطق صفحه خراب نشود
+    if(p.nodeName === 'OPTION' && !p.hasAttribute('value')) p.setAttribute('value', p.value);
+    n.nodeValue = fa(n.nodeValue);
+  }
+  // تبدیل چند ویژگی‌ی نمایشی (متن راهنما و عنوان)
+  function fixAttrs(el){
+    ['placeholder','title','aria-label'].forEach(function(a){
+      var v = el.getAttribute && el.getAttribute(a);
+      if(v && RE.test(v)) el.setAttribute(a, fa(v));
+    });
+  }
+  function walk(root){
+    if(!root) return;
+    if(root.nodeType === 3){ fixText(root); return; }
+    if(root.nodeType !== 1 || SKIP[root.nodeName]) return;
+    fixAttrs(root);
+    var w = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
+      acceptNode: function(n){ return (n.nodeType === 1 && SKIP[n.nodeName]) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT; }
+    });
+    var n;
+    while((n = w.nextNode())){ if(n.nodeType === 3) fixText(n); else fixAttrs(n); }
+  }
+  function start(){
+    walk(document.body);
+    new MutationObserver(function(ms){
+      ms.forEach(function(m){
+        if(m.type === 'characterData') fixText(m.target);
+        else if(m.type === 'attributes') fixAttrs(m.target);
+        else m.addedNodes.forEach(walk);
+      });
+    }).observe(document.body, {childList:true, subtree:true, characterData:true, attributes:true, attributeFilter:['placeholder','title','aria-label']});
+    // عنوان تب مرورگر
+    if(RE.test(document.title)) document.title = fa(document.title);
+  }
+  if(document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+})();
+</script>
+<style>/* مقیاس کلی صفحه: ۹۵٪ */html{zoom:.95;}</style>
+</head>
+<body>
+
+<div class="login-wrap">
+  <div class="login-icon">
+    <svg viewBox="0 0 24 24"><path d="M22 10v6M2 10l10-5 10 5-10 5-10-5z"></path><path d="M6 12v5c0 1.66 2.69 3 6 3s6-1.34 6-3v-5"></path></svg>
+  </div>
+  <div class="login-breadcrumb">ورود مدرسین</div>
+  <h1>ورود به پنل مدرسین</h1>
+  <p class="subtitle">با نام کاربری و رمز عبوری که واحد آموزش برایتان تعریف کرده وارد شوید</p>
+
+  <div class="login-card">
+    <div class="login-error" id="loginError" hidden></div>
+
+    <div class="login-field">
+      <label for="loginUsername">نام کاربری</label>
+      <input type="text" id="loginUsername" autocomplete="username">
+    </div>
+
+    <div class="login-field">
+      <label for="loginPassword">رمز عبور</label>
+      <div class="input-wrap">
+        <input type="password" id="loginPassword" autocomplete="current-password">
+        <button type="button" class="toggle-pass" id="togglePass" aria-label="نمایش رمز عبور">
+          <svg viewBox="0 0 24 24" id="eyeIcon"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="login-links-row">
+      <a href="#">فراموشی رمز عبور؟</a>
+    </div>
+
+    <div class="login-hint">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+      <div><b>راهنمای ورود:</b> نام کاربری و رمز عبور شما را واحد آموزش خانه کارگر در اختیارتان قرار داده است. اگر آن را ندارید یا فراموش کرده‌اید، با واحد آموزش شعبه‌ی خود تماس بگیرید.</div>
+    </div>
+
+    <button type="button" class="login-submit" id="loginSubmitBtn">ورود</button>
+  </div>
+
+  <div class="login-below">
+    دانش‌پژوه هستید؟ <a href="/login">ورود دانش‌پژوهان</a><br>
+    صاحب کسب‌وکار هستید و هنوز همکار نشده‌اید؟ <a href="/teacher-registration">ثبت درخواست همکاری</a>
+  </div>
+</div>
+
+<script>
+  // ---- تنظیمات اتصال به بک‌اند ----
+  // TODO: وقتی سایت روی دامنه‌ی واقعی قرار گرفت، این آدرس را با آدرس واقعی
+  // سرور بک‌اند (مثلاً https://api.sada-khanekargar.ir/api) عوض کنید.
+  // آدرس API: وقتی صفحه از خودِ سرور جنگو یا دامنه‌ی واقعی باز شده، همان دامنه استفاده می‌شود (روی سرور واقعی هم کار
+  // می‌کند)؛ فقط وقتی فایل HTML از جای دیگری باز شود (file:// یا Live Server روی پورتی غیر از ۸۰۰۰) به سرور محلی
+  // 127.0.0.1:8000 وصل می‌شود. برای حالتِ خاص، پیش از این اسکریپت می‌شود window.SADA_API_ORIGIN را تنظیم کرد.
+  const API_BASE_URL = (function(){
+    if(window.SADA_API_ORIGIN) return window.SADA_API_ORIGIN + '/api';
+    const isWeb = location.protocol === 'http:' || location.protocol === 'https:';
+    const isLocal = location.hostname === '127.0.0.1' || location.hostname === 'localhost';
+    if(!isWeb || (isLocal && location.port !== '8000')) return 'http://127.0.0.1:8000/api';
+    return location.origin + '/api';
+  })();
+
+  // خواندن مقدار یک کوکی با نام مشخص (روش استاندارد جنگو برای خواندن csrftoken)
+  function getCookie(name){
+    const value = `; ${document.cookie}`;
+    const parts = value.split(`; ${name}=`);
+    if(parts.length === 2) return parts.pop().split(';').shift();
+    return null;
+  }
+
+  // ---- ورود مدرس ----
+  (function(){
+    const usernameInput = document.getElementById('loginUsername');
+    const passwordInput = document.getElementById('loginPassword');
+    const toggleBtn = document.getElementById('togglePass');
+    const eyeIcon = document.getElementById('eyeIcon');
+    const errorEl = document.getElementById('loginError');
+    const submitBtn = document.getElementById('loginSubmitBtn');
+
+    // اول از سرور یک کوکی امنیتی (csrftoken) می‌گیریم که برای ارسال فرم لازم است
+    fetch(`${API_BASE_URL}/auth/csrf/`, { credentials: 'include' }).catch(function(){
+      // اگر بک‌اند در دسترس نبود، بی‌سروصدا رد می‌شویم؛ خطای واقعی موقع ارسال فرم نشان داده می‌شود
+    });
+
+    toggleBtn.addEventListener('click', function(){
+      const isPass = passwordInput.type === 'password';
+      passwordInput.type = isPass ? 'text' : 'password';
+      eyeIcon.innerHTML = isPass
+        ? '<path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-7 0-11-7-11-7a21.8 21.8 0 0 1 5.06-6.06M9.9 4.24A10.94 10.94 0 0 1 12 4c7 0 11 7 11 7a21.8 21.8 0 0 1-2.61 3.61M14.12 14.12a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line>'
+        : '<path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"></path><circle cx="12" cy="12" r="3"></circle>';
+    });
+
+    function getReturnUrl(){
+      const params = new URLSearchParams(window.location.search);
+      // TODO: وقتی پنل مستقل مدرسین ساخته شد، پیش‌فرض را به آدرس همان
+      // پنل تغییر بدهید (فعلاً به sada.html می‌رود، مثل دانش‌پژوه).
+      return params.get('returnUrl') || '/';
+    }
+
+    function showError(msg){
+      errorEl.hidden = false;
+      errorEl.textContent = msg;
+    }
+
+    submitBtn.addEventListener('click', function(){
+      const username = usernameInput.value.trim();
+      const password = passwordInput.value.trim();
+
+      if(!username || !password){
+        showError('لطفاً نام کاربری و رمز عبور را وارد کنید.');
+        return;
+      }
+      errorEl.hidden = true;
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'در حال ورود…';
+
+      fetch(`${API_BASE_URL}/auth/login/`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': getCookie('csrftoken') || ''
+        },
+        body: JSON.stringify({ username, password, login_type: 'teacher' })
+      })
+        .then(async function(res){
+          const data = await res.json().catch(function(){ return {}; });
+          if(!res.ok){
+            throw new Error(data.detail || 'ورود ناموفق بود.');
+          }
+          // ورود موفق: سرور یک نشست (session) واقعی ساخته؛ دیگر نیازی به localStorage نیست.
+          window.location.href = getReturnUrl();
+        })
+        .catch(function(err){
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'ورود';
+          showError(err.message || 'خطا در برقراری ارتباط با سرور. دوباره تلاش کنید.');
+        });
+    });
+
+    usernameInput.addEventListener('keydown', function(e){ if(e.key === 'Enter') passwordInput.focus(); });
+    passwordInput.addEventListener('keydown', function(e){ if(e.key === 'Enter') submitBtn.click(); });
+  })();
+</script>
+
+</body>
+</html>
