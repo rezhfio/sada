@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-امور مالی (فقط «مدیر کل»):
+امور مالی («مدیر کل»: همه‌ی شعب؛ «مسئول آموزش»: فقط شعبه‌ی خودش):
   GET  /api/finance/terms/?branch=            همه‌ی دوره‌ها
   GET  /api/finance/fee-sheet/?branch=&term=  مدرسین و کلاس‌های دوره با ساعت خودکار و دستی
   POST /api/finance/fee-sheet/                ذخیره‌ی نرخ/ساعت‌های دستی/توضیحات و محاسبه‌ی حق‌التدریس
@@ -15,11 +15,11 @@ from sqlalchemy.orm import Session
 from .. import audit as audit_mod
 from .. import section_access, term_access
 from ..auth import Principal
-from ..common import Body, read_body
+from ..common import Body, forbidden, read_body
 from ..db import get_db
 from ..finance_calc import build, canonical_branch
 from ..models import AcademicTerm, FeeSheet
-from ..permissions import require_manager
+from ..permissions import officer_branch_name, require_staff, same_branch
 from .calendar import term_code
 from .classmgmt_classes import _not_allowed
 
@@ -35,6 +35,13 @@ def _term_out(term):
     return {'id': term.id, 'label': f'دوره {code} سال {term.year}', 'code': code, 'year': term.year}
 
 
+def _check_own_branch(db: Session, p: Principal, branch):
+    """مسئول آموزش فقط به امور مالی شعبه‌ی خودش دسترسی دارد."""
+    own = officer_branch_name(db, p)
+    if own is not None and not same_branch(branch, own):
+        raise forbidden('شما فقط به امور مالی شعبه‌ی خودتان دسترسی دارید.')
+
+
 def _ctx(db: Session, data):
     """شعبه و دوره‌ی درخواست؛ نامعتبر ← پاسخ ۴۰۰."""
     branch = canonical_branch(db, data.get('branch', '') or '')
@@ -46,10 +53,11 @@ def _ctx(db: Session, data):
 
 
 @router.get('/terms/')
-def fee_terms(request: Request, db: Session = Depends(get_db), p: Principal = Depends(require_manager)):
+def fee_terms(request: Request, db: Session = Depends(get_db), p: Principal = Depends(require_staff)):
     branch = canonical_branch(db, request.query_params.get('branch', ''))
     if not branch:
         return _bad('شعبه نامعتبر است.')
+    _check_own_branch(db, p, branch)
     # امور مالی به همه‌ی دوره‌ها دسترسی دارد (فیلتر «فعال بودن برای شعبه» برداشته شد)
     terms = term_access.all_terms(db)
     out = []
@@ -66,10 +74,11 @@ def fee_terms(request: Request, db: Session = Depends(get_db), p: Principal = De
 
 
 @router.get('/fee-sheet/')
-def fee_sheet_get(request: Request, db: Session = Depends(get_db), p: Principal = Depends(require_manager)):
+def fee_sheet_get(request: Request, db: Session = Depends(get_db), p: Principal = Depends(require_staff)):
     branch, term, err = _ctx(db, request.query_params)
     if err:
         return err
+    _check_own_branch(db, p, branch)
     if not section_access.allowed(db, 'finance', term.id, branch):
         return JSONResponse({'detail': section_access.MESSAGES['finance']}, status_code=403)
     sheet = db.scalars(select(FeeSheet).where(FeeSheet.branch == branch, FeeSheet.term_id == term.id)).first()
@@ -79,10 +88,11 @@ def fee_sheet_get(request: Request, db: Session = Depends(get_db), p: Principal 
 
 @router.post('/fee-sheet/')
 def fee_sheet_post(request: Request, body: Body = Depends(read_body), db: Session = Depends(get_db),
-                   p: Principal = Depends(require_manager)):
+                   p: Principal = Depends(require_staff)):
     branch, term, err = _ctx(db, body)
     if err:
         return err
+    _check_own_branch(db, p, branch)
     if not section_access.allowed(db, 'finance', term.id, branch):
         return JSONResponse({'detail': section_access.MESSAGES['finance']}, status_code=403)
     try:
@@ -153,5 +163,5 @@ def fee_sheet_post(request: Request, body: Body = Depends(read_body), db: Sessio
 @router.put('/terms/')
 @router.patch('/terms/')
 @router.delete('/terms/')
-def finance_not_allowed(request: Request, p: Principal = Depends(require_manager)):
+def finance_not_allowed(request: Request, p: Principal = Depends(require_staff)):
     return _not_allowed(request)

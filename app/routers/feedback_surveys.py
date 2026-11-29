@@ -111,7 +111,7 @@ def survey_get(db: Session = Depends(get_db), p: Principal = Depends(require_log
 
 @router.patch('/')
 def survey_patch(request: Request, body: Body = Depends(read_body), db: Session = Depends(get_db),
-                 p: Principal = Depends(require_staff)):
+                 p: Principal = Depends(require_manager)):
     survey = load_survey(db)
     old_title, old_description = survey.title, survey.description
     v = Validator(body, partial=True)
@@ -165,7 +165,7 @@ def q_list(db: Session = Depends(get_db), p: Principal = Depends(require_staff))
 
 @router.post('/questions/')
 def q_create(request: Request, body: Body = Depends(read_body), db: Session = Depends(get_db),
-             p: Principal = Depends(require_staff)):
+             p: Principal = Depends(require_manager)):
     out = _finish_question(_validate_question(body), None)
     load_survey(db)
     last = db.scalar(select(func.max(ClassSurveyQuestion.order)).where(ClassSurveyQuestion.survey_id == 1)) or 0
@@ -178,7 +178,7 @@ def q_create(request: Request, body: Body = Depends(read_body), db: Session = De
 
 @router.post('/questions/reorder/')
 def q_reorder(request: Request, body: Body = Depends(read_body), db: Session = Depends(get_db),
-              p: Principal = Depends(require_staff)):
+              p: Principal = Depends(require_manager)):
     items = template_questions(db)
     ids = body.data.get('ids')
     if not _valid_order(ids, {q.id for q in items}):
@@ -217,7 +217,7 @@ def q_get(pk: str, db: Session = Depends(get_db), p: Principal = Depends(require
 
 @router.patch('/questions/{pk}/')
 def q_patch(pk: str, request: Request, body: Body = Depends(read_body), db: Session = Depends(get_db),
-            p: Principal = Depends(require_staff)):
+            p: Principal = Depends(require_manager)):
     q = _template_q_or_404(db, pk)
     audit = _q_audit(request)
     audit.before(q)
@@ -230,7 +230,7 @@ def q_patch(pk: str, request: Request, body: Body = Depends(read_body), db: Sess
 
 
 @router.delete('/questions/{pk}/')
-def q_delete(pk: str, request: Request, db: Session = Depends(get_db), p: Principal = Depends(require_staff)):
+def q_delete(pk: str, request: Request, db: Session = Depends(get_db), p: Principal = Depends(require_manager)):
     q = _template_q_or_404(db, pk)
     audit = _q_audit(request)
     audit.before(q)

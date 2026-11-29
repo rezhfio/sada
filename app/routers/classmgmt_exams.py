@@ -6,7 +6,7 @@
   /api/classmgmt/free/lessons|start|records/               آزمون آزاد
   /api/classmgmt/free/certificate/<id>/                    اطلاعات گواهینامه‌ی آزمون آزاد
   /api/classmgmt/class-exams/(start/)                      آزمون آنلاین کلاس‌ها
-  /api/classmgmt/exam/reset/                               پاک‌کردن نتیجه (مدیر کل)
+  /api/classmgmt/exam/reset/                               پاک‌کردن نتیجه (مدیر کل؛ مسئول آموزش برای شعبه‌ی خودش)
 
 قوانین (یک‌بار شرکت، زمان، نمره‌دهی) سمت سرور اجرا می‌شود و پاسخ درست هرگز به مرورگر نمی‌رود.
 """
@@ -29,7 +29,7 @@ from ..models import (
     AcademicTerm, Class, ClassSurvey, ClassSurveyQuestion, ClassSurveyResponse, Department, Enrollment, Lesson,
     Member, MemberBan, PlacementAttempt, Question, _now,
 )
-from ..permissions import NOT_AUTH, member_of, require_manager, staff_role
+from ..permissions import NOT_AUTH, member_of, officer_branch_name, require_manager, require_staff, same_branch, staff_role
 from ..utils import gregorian_to_jalali
 from .classmgmt_classes import _not_allowed
 from .classmgmt_site import _utc_iso
@@ -650,12 +650,13 @@ def class_exam_start(request: Request, body: Body = Depends(read_body), db: Sess
 # ===========================================================================
 @router.post('/exam/reset/')
 def exam_reset(request: Request, body: Body = Depends(read_body), db: Session = Depends(get_db),
-               p: Principal = Depends(require_manager)):
+               p: Principal = Depends(require_staff)):
     pk = _pk(body.get('attempt'))
     a = db.scalars(select(PlacementAttempt).where(PlacementAttempt.id == pk,
                                                   PlacementAttempt.kind.in_([KIND_PLACEMENT, KIND_FREE]))).first() \
         if pk is not None else None
-    if a is None:
+    own = officer_branch_name(db, p)          # None = مدیر کل
+    if a is None or (own is not None and not same_branch(a.branch, own)):
         return _detail('آزمون پیدا نشد.', 404)
     if a.status == S_IN_PROGRESS:
         return _detail('این آزمون هنوز در حال انجام است.', 400)

@@ -18,7 +18,6 @@ SECTIONS = [
     ('feedback', 'انتقادات و پیشنهادات'),
     ('survey', 'نظرسنجی کلاس‌ها'),
     ('finance', 'امور مالی'),
-    ('logs', 'لاگ سامانه'),
 ]
 SECTION_KEYS = [key for key, _ in SECTIONS]
 SECTION_LABELS = dict(SECTIONS)
@@ -28,7 +27,6 @@ _WRITE = frozenset({'POST', 'PUT', 'PATCH', 'DELETE'})
 # (الگوی آدرس، روش‌ها [None = همه]، کلید بخش) - اولین تطابق برنده است
 RULES = [
     (re.compile(r'^/api/finance/'), None, 'finance'),
-    (re.compile(r'^/api/logs/'), None, 'logs'),
     (re.compile(r'^/api/core/employees/'), None, 'teachers'),
     (re.compile(r'^/api/core/teacher-applicants/'), None, 'teachers'),
     (re.compile(r'^/api/classmgmt/teacher-permissions/'), None, 'teachers'),

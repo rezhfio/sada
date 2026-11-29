@@ -747,6 +747,8 @@ def _applicant_update(request, pk, body, db, p, partial):
     audit = _applicant_audit(request)
     audit.before(a)
     data = _validate_applicant(db, body, partial)
+    if staff_role(p) == ROLE_OFFICER:
+        data.pop('branch', None)          # مسئول آموزش نمی‌تواند متقاضی را به شعبه‌ی دیگری منتقل کند
     _apply_applicant(a, data)
     db.commit()
     audit.update(db, a, 'applicant_update', 'ویرایش درخواست همکاری مدرس')

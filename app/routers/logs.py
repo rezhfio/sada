@@ -22,7 +22,7 @@ from ..auth import Principal
 from ..common import TEHRAN
 from ..db import get_db
 from ..models import AuditLog, LoginThrottle
-from ..permissions import ROLE_OFFICER, canonical_branch_name, require_staff, staff_role
+from ..permissions import ROLE_OFFICER, canonical_branch_name, require_manager, staff_role
 from ..utils import jalali_to_gregorian, parse_jalali_date, to_english_digits
 from .classmgmt_classes import _not_allowed
 from .classmgmt_site import _utc_iso
@@ -161,7 +161,7 @@ def _order():
 
 
 @router.get('/')
-def log_list(request: Request, db: Session = Depends(get_db), p: Principal = Depends(require_staff)):
+def log_list(request: Request, db: Session = Depends(get_db), p: Principal = Depends(require_manager)):
     try:
         conds = _conditions(request, db, p)
     except _BadFilter as e:
@@ -204,7 +204,7 @@ def _csv_safe(value):
 
 
 @router.get('/export/')
-def log_export(request: Request, db: Session = Depends(get_db), p: Principal = Depends(require_staff)):
+def log_export(request: Request, db: Session = Depends(get_db), p: Principal = Depends(require_manager)):
     try:
         conds = _conditions(request, db, p)
     except _BadFilter as e:
@@ -242,5 +242,5 @@ def log_export(request: Request, db: Session = Depends(get_db), p: Principal = D
 @router.put('/export/')
 @router.patch('/export/')
 @router.delete('/export/')
-def log_not_allowed(request: Request, p: Principal = Depends(require_staff)):
+def log_not_allowed(request: Request, p: Principal = Depends(require_manager)):
     return _not_allowed(request)

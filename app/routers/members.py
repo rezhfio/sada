@@ -27,7 +27,7 @@ from ..member_profile import member_missing_fields
 from ..member_provinces import PROVINCES
 from ..models import Class, Enrollment, Member, MemberBan, Seminar, SeminarEnrollment, User
 from ..permissions import (
-    NOT_AUTH, ROLE_MANAGER, canonical_branch_name, officer_branch_name, require_staff, same_branch, staff_role,
+    NOT_AUTH, ROLE_MANAGER, ROLE_OFFICER, canonical_branch_name, officer_branch_name, require_staff, same_branch, staff_role,
 )
 from ..services import ApprovalError, ensure_username_available
 from ..utils import parse_jalali_date, to_english_digits
@@ -306,6 +306,8 @@ def members_patch(pk: str, request: Request, body: Body = Depends(read_body), db
     audit = _member_audit(request, db)
     audit.before(member)
     data = _validate_member_update(db, member, body)
+    if staff_role(p) == ROLE_OFFICER:
+        data.pop('branch', None)          # شعبه‌ی عضو را فقط مدیر کل تغییر می‌دهد
     user = db.get(User, member.user_id)
 
     if 'first_name' in data:

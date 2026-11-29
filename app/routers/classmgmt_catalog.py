@@ -838,8 +838,9 @@ def branch_departments_list(branch: str = '', db: Session = Depends(get_db)):
 
 @router.post('/branch-departments/')
 def branch_departments_create(request: Request, body: Body = Depends(read_body), db: Session = Depends(get_db),
-                              p: Principal | None = Depends(read_open_write_manager)):
+                              p: Principal | None = Depends(read_open_write_staff)):
     data = _validate_branch_department(db, body)
+    _officer_check_branch(db, p, data.get('branch'))
     b = BranchDepartment(**data)
     db.add(b)
     db.commit()
@@ -854,9 +855,12 @@ def branch_departments_get(pk: str, db: Session = Depends(get_db)):
 
 @router.patch('/branch-departments/{pk}/')
 def branch_departments_patch(pk: str, body: Body = Depends(read_body), db: Session = Depends(get_db),
-                             p: Principal | None = Depends(read_open_write_manager)):
+                             p: Principal | None = Depends(read_open_write_staff)):
     b = _get_or_404(db, BranchDepartment, pk, 'BranchDepartment')
+    _officer_check_branch(db, p, b.branch)
     data = _validate_branch_department(db, body, instance=b, partial=True)
+    if 'branch' in data:
+        _officer_check_branch(db, p, data['branch'])
     for key, value in data.items():
         setattr(b, key, value)
     db.commit()
@@ -865,8 +869,9 @@ def branch_departments_patch(pk: str, body: Body = Depends(read_body), db: Sessi
 
 @router.delete('/branch-departments/{pk}/')
 def branch_departments_delete(pk: str, request: Request, db: Session = Depends(get_db),
-                              p: Principal | None = Depends(read_open_write_manager)):
+                              p: Principal | None = Depends(read_open_write_staff)):
     b = _get_or_404(db, BranchDepartment, pk, 'BranchDepartment')
+    _officer_check_branch(db, p, b.branch)
     audit = _bd_audit(request, db)
     audit.before(b)
     db.delete(b)

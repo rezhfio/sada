@@ -880,11 +880,11 @@ def _validate_announcement(db: Session, body: Body, partial=False):
 
 
 def _announcement_scope(db, p):
-    """مسئول آموزش: اطلاعیه‌های شعبه‌ی خودش + «همه‌ی شعب»؛ مدیر: همه."""
+    """مسئول آموزش: فقط اطلاعیه‌های شعبه‌ی خودش؛ مدیر: همه."""
     rows = list(db.scalars(select(Announcement).order_by(Announcement.created_at.desc(), Announcement.id.desc())))
     own = officer_branch_name(db, p)
     if own is not None:
-        rows = [a for a in rows if a.branch == own or a.branch == '']
+        rows = [a for a in rows if same_branch(a.branch, own)]
     return rows
 
 
