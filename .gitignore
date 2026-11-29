@@ -3,4 +3,4 @@ venv/
 media/
 *.sqlite3
 __pycache__/
-*.pyc
+*.pyc".venv/" 
