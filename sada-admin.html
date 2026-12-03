@@ -1219,6 +1219,27 @@
   if(document.body) start(); else document.addEventListener('DOMContentLoaded', start);
 })();
 </script>
+<style>
+  /* پنجره‌ی «دسترسی‌های خاص»: درخت دسترسی‌ها */
+  #accessModalOverlay .modal-box{max-width:660px;width:100%;max-height:92vh;display:flex;flex-direction:column;}
+  #accessModalOverlay .modal-body{overflow-y:auto;min-height:0;}
+  .perm-toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;}
+  .perm-toolbar input{flex:1;min-width:180px;padding:9px 12px;border:1px solid #dfe6e6;border-radius:10px;font-family:inherit;font-size:12.5px;}
+  .perm-toolbar button{padding:8px 12px;font-size:12px;}
+  .perm-group{border:1px solid #e3ebeb;border-radius:12px;padding:6px 12px;margin-bottom:8px;}
+  .perm-row{display:flex;align-items:center;gap:10px;}
+  .perm-row label{display:flex;align-items:center;gap:8px;flex:1;min-width:0;padding:5px 0;cursor:pointer;font-size:13px;color:#33474a;line-height:1.8;}
+  .perm-row input{width:16px;height:16px;accent-color:var(--teal);flex-shrink:0;cursor:pointer;}
+  .perm-group > .perm-row label{font-weight:700;}
+  .perm-children{border-inline-start:2px solid #e3ebeb;margin-inline-start:7px;padding-inline-start:14px;}
+  .perm-group > .perm-children{display:none;margin-bottom:6px;}
+  .perm-group.is-open > .perm-children, .is-searching .perm-group > .perm-children{display:block;}
+  .perm-node.is-closed > .perm-row label{color:#9aa9a9;}
+  .perm-row input:disabled, .perm-row input:disabled + span{cursor:not-allowed;opacity:.55;}
+  .perm-count{font-size:11px;color:#8a9a9a;white-space:nowrap;}
+  .perm-count.has-closed{color:#b0452f;}
+  .perm-expand{background:none;border:none;color:var(--teal);font-family:inherit;font-size:12px;cursor:pointer;white-space:nowrap;padding:4px 0;}
+</style>
 </head>
 <body style="visibility:hidden;">
 <script>
@@ -3166,7 +3187,7 @@
         </button>
       </div>
       <div class="page-title">اعضا</div>
-      <div class="page-sub">جستجوی اعضا بر اساس کد ملی، نام یا کد عضویت. اطلاعات اعضای موجود از اینجا قابل ویرایش است؛ افزودن عضو یا دانش‌پژوه جدید فقط از پنل ادمین جنگو انجام می‌شود.</div>
+      <div class="page-sub">جستجوی اعضا بر اساس کد ملی، نام یا کد عضویت. اطلاعات اعضای موجود از اینجا قابل ویرایش است؛ افزودن عضو یا دانش‌پژوه جدید از این پنل انجام نمی‌شود.</div>
 
       <div class="member-search-card">
           <div class="member-search-grid">
@@ -4031,7 +4052,7 @@
   </div>
 </div>
 
-<!-- Member Edit Modal: ویرایش اطلاعات یک عضو/دانش‌پژوه موجود (افزودن عضو فقط از پنل ادمین جنگو) -->
+<!-- Member Edit Modal: ویرایش اطلاعات یک عضو/دانش‌پژوه موجود -->
 <div class="modal-overlay" id="memberEditModalOverlay">
   <div class="modal-box" style="max-width:640px;">
     <div class="modal-head">
@@ -4171,10 +4192,15 @@
     </div>
     <div class="modal-body">
       <p style="font-size:12.5px;color:#5c6f72;line-height:1.9;margin-bottom:12px;">
-        بخش‌های تیک‌خورده برای این مسئول باز است. با برداشتن تیک، آن بخش برایش بسته می‌شود (از همان درخواست بعدی).
-        مسئول آموزش در هر حال فقط به اطلاعات «شعبه‌ی خودش» دسترسی دارد؛ مدیر کل به همه‌چیز دسترسی دارد.
+        موارد تیک‌خورده برای این مسئول باز است. با برداشتن تیک، آن کارت، بخش یا دکمه برایش بسته می‌شود؛ بستن یک بخش، همه‌ی زیرمجموعه‌هایش را هم می‌بندد.
+        مسئول آموزش در هر حال فقط به اطلاعات «شعبه‌ی خودش» دسترسی دارد.
       </p>
-      <div class="dept-branch-checklist" id="accessChecklist"></div>
+      <div class="perm-toolbar">
+        <input type="search" id="accessSearch" placeholder="جستجو در دسترسی‌ها (مثلاً: اکسل، رده‌ی سنی)">
+        <button type="button" class="btn-ghost" id="accessOpenAll">باز کردن همه</button>
+        <button type="button" class="btn-ghost" id="accessCloseAll">بستن همه</button>
+      </div>
+      <div id="accessChecklist"></div>
     </div>
     <div class="modal-foot">
       <button class="btn-ghost" id="accessModalCancel" type="button">انصراف</button>
@@ -5302,6 +5328,84 @@
   const accessOverlay = document.getElementById('accessModalOverlay');
   function closeAccessModal(){ accessOverlay.classList.remove('open'); accessEditingId = null; }
 
+  const accessList = document.getElementById('accessChecklist');
+  const accessSearch = document.getElementById('accessSearch');
+  const accessSaveBtn = document.getElementById('accessModalSave');
+
+  // یک گره از درخت دسترسی (با زیرشاخه‌هایش)
+  function buildPermNode(node, isGroup){
+    const box = document.createElement('div');
+    box.className = isGroup ? 'perm-node perm-group' : 'perm-node';
+    const row = document.createElement('div');
+    row.className = 'perm-row';
+    const label = document.createElement('label');
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.value = node.key;
+    cb.checked = !!node.enabled;
+    const text = document.createElement('span');
+    text.textContent = node.label;
+    label.appendChild(cb);
+    label.appendChild(text);
+    row.appendChild(label);
+    box.appendChild(row);
+    if(node.children.length){
+      const kids = document.createElement('div');
+      kids.className = 'perm-children';
+      node.children.forEach(function(child){ kids.appendChild(buildPermNode(child, false)); });
+      if(isGroup){
+        const count = document.createElement('span');
+        count.className = 'perm-count';
+        const toggle = document.createElement('button');
+        toggle.type = 'button';
+        toggle.className = 'perm-expand';
+        toggle.textContent = 'جزئیات ▾';
+        toggle.setAttribute('aria-expanded', 'false');
+        toggle.addEventListener('click', function(){
+          const open = box.classList.toggle('is-open');
+          toggle.textContent = open ? 'بستن جزئیات ▴' : 'جزئیات ▾';
+          toggle.setAttribute('aria-expanded', String(open));
+        });
+        row.appendChild(count);
+        row.appendChild(toggle);
+      }
+      box.appendChild(kids);
+    }
+    return box;
+  }
+
+  // زیرشاخه‌های یک مورد بسته، غیرفعال دیده می‌شوند (وضعیت خودشان حفظ می‌شود) + شمارش موارد بسته
+  function refreshPermTree(){
+    accessList.querySelectorAll('.perm-node').forEach(function(node){
+      const parent = node.parentElement.closest('.perm-node');
+      const parentClosed = !!parent && parent.classList.contains('is-closed');
+      const cb = node.querySelector(':scope > .perm-row input');
+      cb.disabled = parentClosed;
+      node.classList.toggle('is-closed', parentClosed || !cb.checked);
+    });
+    accessList.querySelectorAll('.perm-group').forEach(function(group){
+      const badge = group.querySelector(':scope > .perm-row .perm-count');
+      if(!badge) return;
+      const n = group.querySelectorAll('.perm-node.is-closed').length + (group.classList.contains('is-closed') ? 1 : 0);
+      badge.textContent = n ? `${toPersianDigits(n)} مورد بسته` : 'همه باز';
+      badge.classList.toggle('has-closed', n > 0);
+    });
+  }
+
+  function filterPermTree(){
+    const norm = s => (s || '').replace(/[\u200c\u0654\s]/g, '').replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/سؤ/g, 'سو');
+    const q = norm(accessSearch.value);
+    accessList.classList.toggle('is-searching', !!q);
+    // از برگ‌ها به بالا: گره دیده می‌شود اگر خودش، بالادستش یا یکی از زیرشاخه‌هایش منطبق باشد
+    const nodes = Array.from(accessList.querySelectorAll('.perm-node'));
+    const own = node => norm(node.querySelector(':scope > .perm-row label span').textContent).includes(q);
+    nodes.forEach(function(node){
+      let hit = !q || own(node) || Array.from(node.querySelectorAll('.perm-node')).some(own);
+      for(let p = node.parentElement.closest('.perm-node'); !hit && p; p = p.parentElement.closest('.perm-node')) hit = own(p);
+      node.style.display = hit ? '' : 'none';
+    });
+  }
+
   window.openManagerAccess = function(id){
     const e = EMPLOYEES.find(x => x.id === id);
     if(!e) return;
@@ -5311,27 +5415,19 @@
     }
     accessEditingId = id;
     document.getElementById('accessModalTitle').textContent = `دسترسی‌های «${e.name}»`;
-    const list = document.getElementById('accessChecklist');
-    list.innerHTML = '<p class="no-match">در حال دریافت…</p>';
-    document.getElementById('accessModalSave').disabled = true;
+    accessSearch.value = '';
+    accessList.classList.remove('is-searching');
+    accessList.innerHTML = '<p class="no-match">در حال دریافت…</p>';
+    accessSaveBtn.disabled = true;
     accessOverlay.classList.add('open');
     fetch(`${API_BASE_URL}/core/staff/${id}/access/`, { credentials: 'include' })
       .then(function(res){ return res.ok ? res.json() : Promise.reject(new Error('fetch')); })
       .then(function(data){
-        list.innerHTML = '';
-        data.sections.forEach(function(sec){
-          const label = document.createElement('label');
-          const cb = document.createElement('input');
-          cb.type = 'checkbox';
-          cb.value = sec.key;
-          cb.checked = !!sec.enabled;
-          const text = document.createElement('span');
-          text.textContent = sec.label;
-          label.appendChild(cb);
-          label.appendChild(text);
-          list.appendChild(label);
-        });
-        document.getElementById('accessModalSave').disabled = false;
+        if(accessEditingId !== id) return;
+        accessList.innerHTML = '';
+        data.tree.forEach(function(node){ accessList.appendChild(buildPermNode(node, true)); });
+        refreshPermTree();
+        accessSaveBtn.disabled = false;
       })
       .catch(function(){
         showToast('خطا در دریافت دسترسی‌ها از سرور');
@@ -5339,16 +5435,23 @@
       });
   };
 
+  accessList.addEventListener('change', refreshPermTree);
+  accessSearch.addEventListener('input', filterPermTree);
+  function setAllPerms(value){
+    accessList.querySelectorAll('input[type="checkbox"]').forEach(function(cb){ cb.checked = value; });
+    refreshPermTree();
+  }
+  document.getElementById('accessOpenAll').addEventListener('click', function(){ setAllPerms(true); });
+  document.getElementById('accessCloseAll').addEventListener('click', function(){ setAllPerms(false); });
   document.getElementById('accessModalClose').addEventListener('click', closeAccessModal);
   document.getElementById('accessModalCancel').addEventListener('click', closeAccessModal);
   accessOverlay.addEventListener('click', function(ev){ if(ev.target === accessOverlay) closeAccessModal(); });
-  document.getElementById('accessModalSave').addEventListener('click', function(){
+  accessSaveBtn.addEventListener('click', function(){
     if(!accessEditingId) return;
-    const sections = {};
-    document.querySelectorAll('#accessChecklist input[type="checkbox"]').forEach(function(cb){ sections[cb.value] = cb.checked; });
-    const saveBtn = document.getElementById('accessModalSave');
-    saveBtn.disabled = true;
-    apiWrite(`/core/staff/${accessEditingId}/access/`, 'POST', { sections })
+    const permissions = {};
+    accessList.querySelectorAll('input[type="checkbox"]').forEach(function(cb){ permissions[cb.value] = cb.checked; });
+    accessSaveBtn.disabled = true;
+    apiWrite(`/core/staff/${accessEditingId}/access/`, 'POST', { permissions })
       .then(function(){
         showToast('دسترسی‌های مسئول آموزش ذخیره شد');
         closeAccessModal();
@@ -5356,7 +5459,7 @@
       .catch(function(err){
         if(err && err.message !== 'auth-required') showToast(err.message);
       })
-      .finally(function(){ saveBtn.disabled = false; });
+      .finally(function(){ accessSaveBtn.disabled = false; });
   });
 
   // «نوع تدریس» یک مدرس: حضوری/مجازی/هر دو (از روی reqtype که موقع تأیید
@@ -11902,8 +12005,7 @@
 
   // ---- ویرایش اطلاعات اعضا (دکمه‌ی «ویرایش اطلاعات» جلوی هر عضو در صفحه‌ی اعضا) ----
   // اطلاعات یک عضو «موجود» از اینجا ویرایش و در دیتابیس سدا ذخیره می‌شود (PATCH /api/members/<id>/؛
-  // فقط مدیر/مسئول آموزش). افزودن عضو یا دانش‌پژوه جدید عمداً اینجا وجود ندارد و فقط از پنل ادمین جنگو
-  // ممکن است.
+  // فقط مدیر/مسئول آموزش). افزودن عضو یا دانش‌پژوه جدید عمداً اینجا وجود ندارد.
   const MEMBER_PROVINCES = ['آذربایجان غربی', 'آذربایجان شرقی', 'اردبیل', 'گیلان', 'مازندران', 'گلستان', 'خراسان شمالی', 'خراسان رضوی', 'خراسان جنوبی', 'زنجان', 'قزوین', 'البرز', 'تهران', 'قم', 'سمنان', 'مرکزی', 'همدان', 'کردستان', 'کرمانشاه', 'ایلام', 'لرستان', 'خوزستان', 'چهارمحال و بختیاری', 'کهگیلویه و بویراحمد', 'بوشهر', 'اصفهان', 'یزد', 'فارس', 'کرمان', 'هرمزگان', 'سیستان و بلوچستان'];
   let memberEditBranchNames = null;     // نام شعب واقعی (یک‌بار از سرور خوانده می‌شود)
   let memberEditTarget = null;          // عضوی که مودال برایش باز است

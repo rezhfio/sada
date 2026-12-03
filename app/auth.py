@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-هویت کاربر جاری (جایگزین request.user جنگو).
+هویت کاربر جاری.
 
 Principal = کاربر + پروفایل دانش‌پژوه (member) + پروفایل نیروی انسانی (employee).
 نشست در کوکی امضاشده‌ی «sessionid» نگه داشته می‌شود (stateless).
@@ -32,10 +32,6 @@ class Principal:
     @property
     def id(self):
         return self.user.id
-
-    @property
-    def is_superuser(self):
-        return bool(self.user.is_superuser)
 
 
 def load_principal(db: Session, user_id: int) -> Principal | None:

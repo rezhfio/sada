@@ -34,6 +34,7 @@ from ..permissions import (
     teacher_employee,
 )
 from .. import section_access, term_access
+from ..sections import require_perm
 from ..utils import gregorian_to_jalali, today_jalali
 from .classmgmt_classes import _is_membership_valid, _not_allowed
 
@@ -319,6 +320,9 @@ def notification_send(request: Request, body: Body = Depends(read_body), db: Ses
 
     own = officer_branch_name(db, p)          # None = مدیر کل
     audience = str(body.get('audience') or '').strip()
+    needed = {'all': 'notices.all', 'branch': 'notices.all', 'class': 'notices.class', 'member': 'notices.member'}
+    if audience in needed:
+        require_perm(p, needed[audience])
     q = select(Member.id).order_by(Member.id)
     kind, class_name, label = 'manual', '', ''
 

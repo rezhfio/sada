@@ -31,7 +31,8 @@ from ..permissions import (
     FORBIDDEN, NOT_AUTH, canonical_branch_name, member_of, officer_branch_name, read_open_write_staff,
     require_manager, require_staff, same_branch, staff_role, teacher_employee,
 )
-from ..utils import jalali_age, parse_jalali_date, to_persian_digits
+from ..sections import can, require_perm
+from ..utils import jalali_age, parse_jalali_date, to_english_digits, to_persian_digits
 
 router = APIRouter(prefix='/api/classmgmt')
 
@@ -211,6 +212,58 @@ def _class_for_write(db, p, pk):
     return c
 
 
+# گزینه‌هایی که مدیر کل می‌تواند جداگانه برای مسئول آموزش ببندد: (دسترسی، فیلد، مقدارِ «خاموش»)
+_OPTION_PERMS = (
+    ('edu.classes.age', ('age_limit_enabled', 'min_age', 'max_age'), (False, None, None)),
+    ('edu.classes.exam', ('has_online_exam',), (False,)),
+    ('edu.classes.special', ('is_special',), (False,)),
+    ('edu.classes.national', ('is_national',), (False,)),
+    ('edu.classes.virtual', ('class_type',), ('حضوری',)),
+)
+# فیلدهایی که فقط «تغییرشان در ویرایش» جداگانه قابل بستن است
+_EDIT_PERMS = {
+    'teacher_id': 'edu.classes.edit.teacher', 'capacity': 'edu.classes.edit.capacity',
+    'day': 'edu.classes.edit.schedule', 'start_time': 'edu.classes.edit.schedule',
+    'entry_time': 'edu.classes.edit.schedule', 'gender': 'edu.classes.edit.gender',
+}
+
+
+def _comparable(value):
+    return to_english_digits(value).strip() if isinstance(value, str) else value
+
+
+def check_option_perms(p, data, instance=None):
+    """رده‌ی سنی، آزمون آنلاین، دوره‌ی ویژه، ملی و مجازی (مشترک بین کلاس و سمینار)."""
+    for perm, fields, off in _OPTION_PERMS:
+        for field, default in zip(fields, off):
+            if field not in data:
+                continue
+            current = getattr(instance, field, default) if instance is not None else default
+            if data[field] != current:
+                require_perm(p, perm)
+
+
+def _check_class_update_perms(db, p, c: Class, data, prereqs):
+    """هر تغییر باید دسترسی خودش را داشته باشد؛ مقدارِ بدون تغییر آزاد است."""
+    changed = {k for k, value in data.items() if _comparable(value) != _comparable(getattr(c, k))}
+    if prereqs is not None:
+        old = set(db.scalars(select(ClassPrereq.lesson_id).where(ClassPrereq.class_id == c.id)))
+        if old != {l.id for l in prereqs}:
+            changed.add('prerequisites')
+    if 'prerequisites' in changed or 'prerequisite_mode' in changed:
+        require_perm(p, 'edu.classes.prereq')
+    if 'is_published' in changed:
+        require_perm(p, 'edu.classes.publish')
+    option_fields = {f for _, fields, _off in _OPTION_PERMS for f in fields}
+    check_option_perms(p, data, c)
+    others = changed - option_fields - {'prerequisites', 'prerequisite_mode', 'is_published'}
+    if others:
+        require_perm(p, 'edu.classes.edit')
+    for field in sorted(others):
+        if field in _EDIT_PERMS:
+            require_perm(p, _EDIT_PERMS[field])
+
+
 def _set_prerequisites(db, c: Class, lessons):
     existing = {r.lesson_id: r for r in db.scalars(select(ClassPrereq).where(ClassPrereq.class_id == c.id))}
     wanted = {l.id for l in lessons}
@@ -297,6 +350,11 @@ def classes_create(request: Request, body: Body = Depends(read_body), db: Sessio
     data = _validate_class(db, body)
     prereqs = data.pop('prerequisites', [])
     _officer_check_branch(db, p, data.get('branch') if 'branch' in body.data else None)
+    check_option_perms(p, data)
+    if prereqs:
+        require_perm(p, 'edu.classes.prereq')
+    if not can(p, 'edu.classes.publish'):
+        data['is_published'] = True        # کلاس تازه مثل همیشه عمومی است؛ تغییر این کلید دسترسی می‌خواهد
     c = Class(**data)
     db.add(c)
     db.flush()
@@ -320,6 +378,7 @@ def _classes_update(request, pk, body, db, p, partial):
     prereqs = data.pop('prerequisites', None)
     if 'branch' in data:
         _officer_check_branch(db, p, data['branch'])
+    _check_class_update_perms(db, p, c, data, prereqs)
     was_published = c.is_published
     for key, value in data.items():
         setattr(c, key, value)
@@ -792,6 +851,8 @@ def enrollments_patch(pk: str, request: Request, body: Body = Depends(read_body)
         if set(body.data.keys()) - TEACHER_EDITABLE_FIELDS:
             return JSONResponse({'detail': 'مدرس فقط نمره و غیبت را می‌تواند تغییر دهد.'}, status_code=403)
     e = _enrollment_or_404(db, p, pk, dict(request.query_params))
+    if {'class_obj', 'lesson', 'member'} & set(body.data.keys()):
+        require_perm(p, 'edu.classes.students.add')      # جابه‌جا کردن ثبت‌نام
     audit = _enrollment_audit(request, db)
     audit.before(e)
 

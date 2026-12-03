@@ -1,66 +1,289 @@
 # -*- coding: utf-8 -*-
 """
-بخش‌های قابل «باز/بسته‌شدن» برای «مسئول آموزش».
+«دسترسی‌های خاص» مسئول آموزش: باز/بسته‌کردن هر کارت، بخش و عملیات.
 
-«مدیر کل» همیشه به همه‌چیز دسترسی دارد و می‌تواند دسترسی هر مسئول را به هر بخش ببندد؛ بخش‌های بسته در
-Employee.denied_sections ذخیره می‌شود. قفل در یک جا (میدلور main.py) و بر اساس آدرس API اجرا می‌شود.
+  - «مدیر کل» همیشه به همه‌چیز دسترسی دارد.
+  - برای هر «مسئول آموزش» فهرست دسترسی‌های بسته در Employee.denied_sections ذخیره می‌شود (پیش‌فرض: همه باز).
+  - دسترسی‌ها درختی‌اند: بستن یک شاخه همه‌ی زیرشاخه‌هایش را هم می‌بندد.
+  - قفل دو لایه است: میدلور main.py (بر اساس آدرس API) + بررسی داخل خود مسیرها برای فیلدها (require_perm / can).
+  - بخش‌هایی که همیشه فقط برای مدیر کل‌اند (تنظیمات دوره، شعب، متصدیان، گزارشات، لاگ، اسلایدشو، قوانین،
+    ویرایش تقویم، قالب مشترک نظرسنجی) اینجا نیستند.
+
+هنگام افزودن دسترسی تازه: اینجا به TREE اضافه کنید، قفل سرور را بگذارید و در sada-admin-officer.html
+(جدول OP_HIDE) عنصر مربوط را معرفی کنید.
 """
 import re
 
 from .auth import Principal
-from .permissions import ROLE_MANAGER, ROLE_OFFICER, staff_role
+from .common import forbidden
+from .permissions import ROLE_OFFICER, staff_role
 
-SECTIONS = [
-    ('classes', 'کلاس‌ها، سمینارها، دروس و ثبت‌نام/نمرات'),
-    ('questions', 'بانک سؤال'),
-    ('teachers', 'مدرسین و درخواست‌های همکاری'),
-    ('members', 'اعضا (دانش‌پژوهان)'),
-    ('feedback', 'انتقادات و پیشنهادات'),
-    ('survey', 'نظرسنجی کلاس‌ها'),
-    ('finance', 'امور مالی'),
+
+def _n(key, label, *children):
+    return {'key': key, 'label': label, 'children': list(children)}
+
+
+TREE = [
+    _n('edu', 'آموزش',
+       _n('edu.courses', 'مدیریت دوره و دپارتمان‌ها',
+          _n('edu.departments', 'دپارتمان‌ها (مشاهده)',
+             _n('edu.departments.toggle', 'فعال/غیرفعال‌کردن دپارتمان در شعبه')),
+          _n('edu.lessons', 'درس‌ها (مشاهده)',
+             _n('edu.lessons.add', 'افزودن درس'),
+             _n('edu.lessons.edit', 'ویرایش درس'),
+             _n('edu.lessons.delete', 'حذف درس'),
+             _n('edu.lessons.nocert', 'تعیین «عدم ارائه‌ی گواهینامه»')),
+          _n('edu.classes', 'کلاس‌ها (مشاهده‌ی لیست)',
+             _n('edu.classes.create', 'درج کلاس'),
+             _n('edu.classes.edit', 'ویرایش کلاس',
+                _n('edu.classes.edit.teacher', 'تغییر مدرس کلاس'),
+                _n('edu.classes.edit.capacity', 'تغییر ظرفیت'),
+                _n('edu.classes.edit.schedule', 'تغییر روز و ساعت'),
+                _n('edu.classes.edit.gender', 'تغییر جنسیت کلاس')),
+             _n('edu.classes.delete', 'حذف کلاس'),
+             _n('edu.classes.publish', 'روشن/خاموش‌کردن نمایش عمومی'),
+             _n('edu.classes.prereq', 'تعیین پیش‌نیاز'),
+             _n('edu.classes.age', 'تعیین رده‌ی سنی'),
+             _n('edu.classes.exam', 'فعال/غیرفعال‌کردن آزمون آنلاین'),
+             _n('edu.classes.special', 'قرار دادن در دوره‌های ویژه'),
+             _n('edu.classes.virtual', 'ثبت کلاس مجازی'),
+             _n('edu.classes.national', 'برگزاری ملی (همه‌ی استان‌ها)'),
+             _n('edu.classes.seminar', 'درج سمینار و کارگاه'),
+             _n('edu.classes.seminar_delete', 'حذف سمینار و کارگاه'),
+             _n('edu.classes.students', 'دانش‌پژوهان کلاس (مشاهده)',
+                _n('edu.classes.students.add', 'درج دانش‌پژوه در کلاس'),
+                _n('edu.classes.students.remove', 'حذف دانش‌پژوه از کلاس')),
+             _n('edu.classes.print', 'پرینت لیست کلاس'),
+             _n('edu.classes.excel', 'خروجی اکسل لیست کلاس'))),
+       _n('edu.exam', 'آزمون',
+          _n('edu.scores', 'درج نمرات (مشاهده)',
+             _n('edu.scores.save', 'ثبت نمره و حضور/غیبت')),
+          _n('edu.qbank', 'بانک سوالات',
+             _n('edu.qbank.add', 'افزودن سؤال'),
+             _n('edu.qbank.edit', 'ویرایش سؤال'),
+             _n('edu.qbank.delete', 'حذف سؤال'),
+             _n('edu.qbank.import', 'ایمپورت از اکسل'),
+             _n('edu.qbank.export_lesson', 'خروجی اکسل سؤالات یک درس'),
+             _n('edu.qbank.export_all', 'خروجی اکسل کل بانک سوالات'),
+             _n('edu.qbank.requests', 'سؤالات درخواست‌شده‌ی مدرسین',
+                _n('edu.qbank.requests.approve', 'تأیید سؤالات'),
+                _n('edu.qbank.requests.reject', 'رد سؤالات')))),
+       _n('edu.records', 'سوابق آموزشی',
+          _n('edu.records.certificate', 'دریافت مدرک'),
+          _n('edu.records.reset', 'اجازه‌ی آزمون مجدد')),
+       _n('edu.calendar', 'تقویم آموزشی (مشاهده)'),
+       _n('edu.attendance', 'حضور و غیاب آنلاین',
+          _n('edu.attendance.save', 'ثبت و ویرایش حضور و غیاب'),
+          _n('edu.attendance.excel', 'خروجی اکسل حضور و غیاب'))),
+    _n('hr', 'نیروی انسانی',
+       _n('hr.teachers', 'مدرسین تأییدشده',
+          _n('hr.teachers.info', 'مشاهده‌ی اطلاعات کامل مدرس'),
+          _n('hr.teachers.edit', 'ویرایش اطلاعات مدرس',
+             _n('hr.teachers.edit.login', 'تغییر نام کاربری و رمز عبور'),
+             _n('hr.teachers.edit.iban', 'تغییر شماره شبا')),
+          _n('hr.teachers.delete', 'حذف مدرس'),
+          _n('hr.teachers.perm', 'مجوزهای درج سؤال مدرس')),
+       _n('hr.applicants', 'مدرسین متقاضی',
+          _n('hr.applicants.add', 'افزودن دستی مدرس'),
+          _n('hr.applicants.approve', 'تأیید درخواست و ساخت حساب'),
+          _n('hr.applicants.reject', 'رد/حذف درخواست')),
+       _n('hr.members', 'اعضا (جستجو و مشاهده)',
+          _n('hr.members.edit', 'ویرایش اطلاعات عضو',
+             _n('hr.members.edit.identity', 'تغییر کد ملی و کد عضویت')))),
+    _n('bans', 'محرومیت دانش‌پژوهان',
+       _n('bans.add', 'محروم‌کردن'),
+       _n('bans.remove', 'برداشتن محرومیت')),
+    _n('fb', 'انتقادات و پیشنهادات',
+       _n('fb.review', 'بررسی و پاسخ',
+          _n('fb.review.complaints', 'انتقادات (مشاهده)',
+             _n('fb.review.complaints.reply', 'پاسخ به انتقاد'),
+             _n('fb.review.complaints.delete', 'حذف انتقاد')),
+          _n('fb.review.suggestions', 'پیشنهادات (مشاهده)',
+             _n('fb.review.suggestions.reply', 'پاسخ به پیشنهاد'),
+             _n('fb.review.suggestions.delete', 'حذف پیشنهاد'))),
+       _n('fb.survey', 'نظرسنجی کلاسی',
+          _n('fb.survey.customize', 'شخصی‌سازی و بازگشت به قالب کلی'),
+          _n('fb.survey.add', 'افزودن سؤال به نظرسنجی کلاس'),
+          _n('fb.survey.edit', 'ویرایش و ترتیب سؤال‌ها'),
+          _n('fb.survey.delete', 'حذف سؤال'))),
+    _n('support', 'پشتیبانی',
+       _n('support.reply', 'پاسخ به درخواست'),
+       _n('support.delete', 'حذف درخواست')),
+    _n('notices', 'اعلانات دانش‌پژوهان',
+       _n('notices.all', 'ارسال به همه‌ی دانش‌پژوهان شعبه'),
+       _n('notices.class', 'ارسال به یک کلاس (در اعلانات و لیست کلاس‌ها)'),
+       _n('notices.member', 'ارسال به یک دانش‌پژوه'),
+       _n('notices.history', 'مشاهده‌ی اعلان‌های ارسال‌شده')),
+    _n('announce', 'اطلاعیه‌ها',
+       _n('announce.add', 'افزودن اطلاعیه'),
+       _n('announce.edit', 'ویرایش اطلاعیه'),
+       _n('announce.delete', 'حذف اطلاعیه')),
+    _n('finance', 'امور مالی',
+       _n('finance.calc', 'محاسبه‌ی حق‌التدریس',
+          _n('finance.calc.rate', 'تعیین هزینه‌ی هر ساعت'),
+          _n('finance.calc.hours', 'تغییر دستی ساعت تدریس'),
+          _n('finance.calc.notes', 'ثبت توضیحات')),
+       _n('finance.print', 'چاپ / ذخیره‌ی PDF'),
+       _n('finance.excel', 'خروجی اکسل')),
+    _n('account', 'حساب کاربری خود',
+       _n('account.edit', 'ویرایش مشخصات، نام کاربری و رمز عبور')),
 ]
-SECTION_KEYS = [key for key, _ in SECTIONS]
-SECTION_LABELS = dict(SECTIONS)
 
-_WRITE = frozenset({'POST', 'PUT', 'PATCH', 'DELETE'})
-
-# (الگوی آدرس، روش‌ها [None = همه]، کلید بخش) - اولین تطابق برنده است
-RULES = [
-    (re.compile(r'^/api/finance/'), None, 'finance'),
-    (re.compile(r'^/api/core/employees/'), None, 'teachers'),
-    (re.compile(r'^/api/core/teacher-applicants/'), None, 'teachers'),
-    (re.compile(r'^/api/classmgmt/teacher-permissions/'), None, 'teachers'),
-    (re.compile(r'^/api/members/(\d+/.*)?$'), None, 'members'),
-    (re.compile(r'^/api/classmgmt/questions/'), None, 'questions'),
-    (re.compile(r'^/api/classmgmt/enrollments/'), None, 'classes'),
-    (re.compile(r'^/api/classmgmt/(classes|seminars)/\d+/students/'), None, 'classes'),
-    (re.compile(r'^/api/classmgmt/(classes|seminars|lessons)/'), _WRITE, 'classes'),
-    (re.compile(r'^/api/feedback/class-survey/'), None, 'survey'),
-    (re.compile(r'^/api/feedback/'), None, 'feedback'),
-]
+ALL_KEYS = []       # به ترتیب درخت
+LABELS = {}         # کلید ← برچسب
+PATHS = {}          # کلید ← مسیر خوانا («آموزش ← ... ← درج کلاس»)
+CHAIN = {}          # کلید ← خودش و همه‌ی شاخه‌های بالادست
 
 
-def section_for_request(path, method):
-    """کلید بخشی که این درخواست به آن تعلق دارد، یا None."""
-    for pattern, methods, section in RULES:
-        if pattern.match(path) and (methods is None or method in methods):
-            return section
-    return None
+def _index(nodes, chain, labels):
+    for node in nodes:
+        key = node['key']
+        ALL_KEYS.append(key)
+        LABELS[key] = node['label']
+        CHAIN[key] = chain + [key]
+        PATHS[key] = ' ← '.join(labels + [node['label']])
+        _index(node['children'], chain + [key], labels + [node['label']])
 
 
-def denied_sections(p: Principal | None):
-    """بخش‌های بسته‌شده برای این «مسئول آموزش» (برای بقیه لیست خالی)."""
+_index(TREE, [], [])
+
+# کلیدهای نسخه‌ی قبلی (هفت بخش کلی) ← کلیدهای تازه؛ تنظیمات قبلی مدیر کل از بین نمی‌رود
+LEGACY = {
+    'classes': ['edu.classes', 'edu.lessons', 'edu.scores', 'edu.records'],
+    'questions': ['edu.qbank'],
+    'teachers': ['hr.teachers', 'hr.applicants'],
+    'members': ['hr.members', 'bans'],
+    'feedback': ['fb.review', 'support'],
+    'survey': ['fb.survey'],
+}
+
+
+def stored_denied(values):
+    """کلیدهایی که خودشان بسته شده‌اند (با تبدیل کلیدهای قدیمی)."""
+    out = set()
+    for key in values or []:
+        for new in LEGACY.get(key, [key]):
+            if new in LABELS:
+                out.add(new)
+    return out
+
+
+def denied_permissions(p: Principal | None):
+    """همه‌ی دسترسی‌های عملاً بسته (خودشان یا بالادستشان) برای «مسئول آموزش»؛ برای بقیه لیست خالی."""
     if staff_role(p) != ROLE_OFFICER:
         return []
-    return [k for k in (p.employee.denied_sections or []) if k in SECTION_LABELS]
+    closed = stored_denied(p.employee.denied_sections)
+    return [k for k in ALL_KEYS if closed.intersection(CHAIN[k])]
 
 
-def allowed_sections(p: Principal | None):
-    """بخش‌هایی که این کاربرِ مدیریتی می‌تواند ببیند."""
-    role = staff_role(p)
-    if role == ROLE_MANAGER:
-        return list(SECTION_KEYS)
-    if role == ROLE_OFFICER:
-        closed = set(denied_sections(p))
-        return [k for k in SECTION_KEYS if k not in closed]
-    return []
+def can(p: Principal | None, key: str) -> bool:
+    """آیا این کاربر این دسترسی را دارد؟ فقط «مسئول آموزش» می‌تواند محدود باشد."""
+    if staff_role(p) != ROLE_OFFICER:
+        return True
+    return not stored_denied(p.employee.denied_sections).intersection(CHAIN[key])
+
+
+def denied_message(key):
+    return f'مدیر کل دسترسی شما به «{PATHS[key]}» را بسته است.'
+
+
+def require_perm(p: Principal | None, *keys):
+    """اگر هیچ‌کدام از کلیدها باز نباشد ۴۰۳."""
+    if not any(can(p, k) for k in keys):
+        raise forbidden(denied_message(keys[0]))
+
+
+# ---------------------------------------------------------------------------
+# قفل بر اساس آدرس API
+# (الگوی آدرس، روش‌ها، کلیدها): اولین تطابق برنده است؛ داشتن «یکی» از کلیدها کافی است.
+# ---------------------------------------------------------------------------
+_GET = ('GET', 'HEAD')
+_POST = ('POST',)
+_EDIT = ('PUT', 'PATCH')
+_DEL = ('DELETE',)
+_CM = r'^/api/classmgmt/'
+_FB = r'^/api/feedback/class-survey/'
+
+_RULES = [
+    # امور مالی
+    (r'^/api/finance/fee-sheet/$', _POST, ('finance.calc',)),
+    (r'^/api/finance/', None, ('finance',)),
+    # مدرسین و متقاضیان (خواندن فهرست مدرسین داخل خود مسیر محدود می‌شود، چون فرم کلاس هم به آن نیاز دارد)
+    (r'^/api/core/employees/', _EDIT, ('hr.teachers.edit',)),
+    (r'^/api/core/employees/', _DEL, ('hr.teachers.delete',)),
+    (r'^/api/core/teacher-applicants/\d+/approve/', _POST, ('hr.applicants.approve',)),
+    (r'^/api/core/teacher-applicants/', _GET, ('hr.applicants',)),
+    (r'^/api/core/teacher-applicants/', _POST + _EDIT, ('hr.applicants.add',)),
+    (r'^/api/core/teacher-applicants/', _DEL, ('hr.applicants.reject',)),
+    (_CM + r'teacher-permissions/', None, ('hr.teachers.perm',)),
+    (r'^/api/core/my-profile/', _EDIT, ('account.edit',)),
+    # اعضا و محرومیت (مسیر عمومی verify آزاد است)
+    (r'^/api/members/\d+/ban/', _POST, ('bans.add',)),
+    (r'^/api/members/\d+/unban/', _POST, ('bans.remove',)),
+    (r'^/api/members/(\d+/)?$', _GET, ('hr.members', 'edu.records')),
+    (r'^/api/members/\d+/$', _EDIT, ('hr.members.edit',)),
+    # بانک سؤال
+    (_CM + r'questions/bulk/', _POST, ('edu.qbank.import',)),
+    (_CM + r'questions/', _GET, ('edu.qbank',)),
+    (_CM + r'questions/', _POST, ('edu.qbank.add',)),
+    (_CM + r'questions/', _EDIT, ('edu.qbank.edit',)),
+    (_CM + r'questions/', _DEL, ('edu.qbank.delete',)),
+    (_CM + r'question-submissions/\d+/approve/', _POST, ('edu.qbank.requests.approve',)),
+    (_CM + r'question-submissions/\d+/reject/', _POST, ('edu.qbank.requests.reject',)),
+    (_CM + r'question-submissions/', _GET, ('edu.qbank.requests',)),
+    (_CM + r'question-submissions/', _EDIT, ('edu.qbank.requests.approve',)),
+    (_CM + r'question-submissions/', _DEL, ('edu.qbank.requests.reject',)),
+    # دپارتمان شعبه و درس
+    (_CM + r'branch-departments/', _POST + _EDIT + _DEL, ('edu.departments.toggle',)),
+    (_CM + r'lessons/', _POST, ('edu.lessons.add',)),
+    (_CM + r'lessons/', _EDIT, ('edu.lessons.edit',)),
+    (_CM + r'lessons/', _DEL, ('edu.lessons.delete',)),
+    # کلاس و سمینار (ویرایش کلاس/سمینار داخل خود مسیر و فیلدبه‌فیلد بررسی می‌شود)
+    (_CM + r'(classes|seminars)/\d+/enroll/', _POST, ('edu.classes.students.add',)),
+    (_CM + r'(classes|seminars)/\d+/students/', _GET,
+     ('edu.classes.students', 'edu.classes.print', 'edu.classes.excel', 'edu.scores')),
+    (_CM + r'classes/\d+/attendance/', _GET, ('edu.attendance',)),
+    (_CM + r'classes/\d+/attendance/', _POST, ('edu.attendance.save',)),
+    (_CM + r'attendance/', None, ('edu.attendance',)),
+    (_CM + r'classes/$', _POST, ('edu.classes.create',)),
+    (_CM + r'classes/\d+/$', _EDIT, ('edu.classes',)),
+    (_CM + r'classes/\d+/$', _DEL, ('edu.classes.delete',)),
+    (_CM + r'seminars/$', _POST, ('edu.classes.seminar',)),
+    (_CM + r'seminars/\d+/$', _EDIT, ('edu.classes',)),
+    (_CM + r'seminars/\d+/$', _DEL, ('edu.classes.seminar_delete',)),
+    # ثبت‌نام‌ها، سوابق و آزمون‌ها
+    (_CM + r'enrollments/', _GET, ('edu.records', 'edu.scores', 'edu.classes.students')),
+    (_CM + r'enrollments/', _EDIT, ('edu.scores.save',)),
+    (_CM + r'enrollments/\d+/', _DEL, ('edu.classes.students.remove',)),
+    (_CM + r'(placement|free)/records/', _GET, ('edu.records',)),
+    (_CM + r'free/certificate/', _GET, ('edu.records.certificate',)),
+    (_CM + r'exam/reset/', _POST, ('edu.records.reset',)),
+    # اعلان و اطلاعیه (نوع مخاطب اعلان داخل مسیر بررسی می‌شود)
+    (_CM + r'notifications/sent/', _GET, ('notices.history',)),
+    (_CM + r'notifications/send/', _POST, ('notices',)),
+    (_CM + r'announcements/', _GET, ('announce',)),
+    (_CM + r'announcements/', _POST, ('announce.add',)),
+    (_CM + r'announcements/', _EDIT, ('announce.edit',)),
+    (_CM + r'announcements/', _DEL, ('announce.delete',)),
+    # نظرسنجی کلاسی
+    (_FB + r'classes/\d+/customize/', _POST + _DEL, ('fb.survey.customize',)),
+    (_FB + r'class-questions/reorder/', _POST, ('fb.survey.edit',)),
+    (_FB + r'class-questions/', _POST, ('fb.survey.add',)),
+    (_FB + r'class-questions/', _EDIT, ('fb.survey.edit',)),
+    (_FB + r'class-questions/', _DEL, ('fb.survey.delete',)),
+    (_FB + r'(class-questions|customized-classes|summary|results|classes)/', _GET, ('fb.survey',)),
+    # انتقادات/پیشنهادات/پشتیبانی بر اساس «نوع» مورد داخل مسیر بررسی می‌شوند (routers/feedback.py)
+]
+RULES = [(re.compile(pattern), methods, keys) for pattern, methods, keys in _RULES]
+
+
+def blocked_message(p: Principal | None, path: str, method: str):
+    """اگر این درخواست برای کاربر بسته است متن خطا، وگرنه None."""
+    if staff_role(p) != ROLE_OFFICER:
+        return None
+    for pattern, methods, keys in RULES:
+        if pattern.match(path) and (methods is None or method in methods):
+            if any(can(p, k) for k in keys):
+                return None
+            return denied_message(keys[0])
+    return None

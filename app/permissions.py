@@ -27,11 +27,9 @@ FORBIDDEN = 'شما اجازه انجام این دستور را ندارید.'
 
 
 def staff_role(p: Principal | None):
-    """سمت مدیریتی کاربر: «مدیر کل»، «مسئول آموزش» یا None. (ابرکاربر مثل مدیر کل است.)"""
+    """سمت مدیریتی کاربر: «مدیر کل»، «مسئول آموزش» یا None (فقط از روی رکورد نیروی انسانی)."""
     if p is None:
         return None
-    if p.is_superuser:
-        return ROLE_MANAGER
     if p.employee is not None and p.employee.role in STAFF_ROLES:
         return p.employee.role
     return None
@@ -100,7 +98,7 @@ def require_staff(p: Principal | None = Depends(current_principal)) -> Principal
 
 
 def require_manager(p: Principal | None = Depends(current_principal)) -> Principal:
-    """فقط مدیر کل (ابرکاربر هم مدیر است)."""
+    """فقط مدیر کل."""
     if p is None:
         raise HTTPException(403, NOT_AUTH)
     if staff_role(p) != ROLE_MANAGER:

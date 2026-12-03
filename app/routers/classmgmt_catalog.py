@@ -32,6 +32,7 @@ from ..permissions import (
     read_open_write_manager, read_open_write_staff, require_staff, require_staff_or_teacher, same_branch, staff_role,
     teacher_employee,
 )
+from ..sections import require_perm
 from ..utils import gregorian_to_jalali
 
 router = APIRouter(prefix='/api/classmgmt')
@@ -268,6 +269,8 @@ def lessons_create(request: Request, body: Body = Depends(read_body), db: Sessio
                    p: Principal | None = Depends(read_open_write_staff)):
     data = _validate_lesson(db, body)
     _officer_check_branch(db, p, data.get('branch'))
+    if data.get('no_certificate'):
+        require_perm(p, 'edu.lessons.nocert')
     l = Lesson(**data)
     db.add(l)
     db.commit()
@@ -287,6 +290,8 @@ def _lessons_update(request, pk, body, db, p, partial):
     data = _validate_lesson(db, body, instance=l, partial=partial)
     if 'branch' in data:
         _officer_check_branch(db, p, data['branch'])
+    if 'no_certificate' in data and data['no_certificate'] != l.no_certificate:
+        require_perm(p, 'edu.lessons.nocert')
     for key, value in data.items():
         setattr(l, key, value)
     db.commit()

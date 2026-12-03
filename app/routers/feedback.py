@@ -24,6 +24,7 @@ from ..class_common import site_settings
 from ..common import Body, FieldError, Validator, iso, not_found, read_body, throttle_hit, throttled_error
 from ..db import get_db
 from ..models import Feedback, Member, MemberBan, User, _now
+from ..sections import can, require_perm
 from ..permissions import (
     ROLE_MANAGER, ROLE_OFFICER, canonical_branch_name, require_staff, staff_role,
 )
@@ -101,6 +102,15 @@ def _get_or_404(db: Session, p: Principal, pk):
     if f is None or f not in _scoped(db, p):
         raise not_found('Feedback')
     return f
+
+
+# دسترسی هر «نوع» پیام (مدیر کل می‌تواند جداگانه برای مسئول آموزش ببندد)
+_KIND_PERM = {'complaint': 'fb.review.complaints', 'suggestion': 'fb.review.suggestions', 'support': 'support'}
+
+
+def _require_kind(p: Principal, item: Feedback, action=''):
+    base = _KIND_PERM.get(item.kind, 'support')
+    require_perm(p, f'{base}.{action}' if action else base)
 
 
 # ---------------------------------------------------------------------------
@@ -187,18 +197,23 @@ def feedback_create(request: Request, body: Body = Depends(read_body), db: Sessi
 # ---------------------------------------------------------------------------
 @router.get('/')
 def feedback_list(db: Session = Depends(get_db), p: Principal = Depends(require_staff)):
-    rows = sorted(_scoped(db, p), key=lambda f: (f.created_at, f.id), reverse=True)
+    require_perm(p, *_KIND_PERM.values())
+    visible = [f for f in _scoped(db, p) if can(p, _KIND_PERM.get(f.kind, 'support'))]
+    rows = sorted(visible, key=lambda f: (f.created_at, f.id), reverse=True)
     return [feedback_out(db, f) for f in rows]
 
 
 @router.get('/{pk}/')
 def feedback_detail(pk: str, db: Session = Depends(get_db), p: Principal = Depends(require_staff)):
-    return feedback_out(db, _get_or_404(db, p, pk))
+    item = _get_or_404(db, p, pk)
+    _require_kind(p, item)
+    return feedback_out(db, item)
 
 
 @router.delete('/{pk}/')
 def feedback_delete(pk: str, request: Request, db: Session = Depends(get_db), p: Principal = Depends(require_staff)):
     item = _get_or_404(db, p, pk)
+    _require_kind(p, item, 'delete')
     label, branch, target_id = _label(item), item.branch or '', str(item.id)
     db.delete(item)
     db.commit()
@@ -211,6 +226,7 @@ def feedback_delete(pk: str, request: Request, db: Session = Depends(get_db), p:
 def feedback_reply(pk: str, request: Request, body: Body = Depends(read_body), db: Session = Depends(get_db),
                    p: Principal = Depends(require_staff)):
     item = _get_or_404(db, p, pk)
+    _require_kind(p, item, 'reply')
     v = Validator(body)
     v.char('replier_name', required=True, max_length=100)
     v.char('reply_text', required=True, max_length=MAX_MESSAGE_LENGTH)

@@ -20,6 +20,7 @@ from ..db import get_db
 from ..finance_calc import build, canonical_branch
 from ..models import AcademicTerm, FeeSheet
 from ..permissions import officer_branch_name, require_staff, same_branch
+from ..sections import can, require_perm
 from .calendar import term_code
 from .classmgmt_classes import _not_allowed
 
@@ -95,6 +96,7 @@ def fee_sheet_post(request: Request, body: Body = Depends(read_body), db: Sessio
     _check_own_branch(db, p, branch)
     if not section_access.allowed(db, 'finance', term.id, branch):
         return JSONResponse({'detail': section_access.MESSAGES['finance']}, status_code=403)
+    sheet = db.scalars(select(FeeSheet).where(FeeSheet.branch == branch, FeeSheet.term_id == term.id)).first()
     try:
         rate = int(body.get('rate') or 0)
     except (TypeError, ValueError):
@@ -103,6 +105,8 @@ def fee_sheet_post(request: Request, body: Body = Depends(read_body), db: Sessio
         return _bad('هزینه‌ی حق‌التدریس هر ساعت را (به تومان) وارد کنید.')
     if rate > 9223372036854775807:
         return _bad('هزینه‌ی هر ساعت باید عدد باشد.')
+    if sheet is None or sheet.rate != rate:
+        require_perm(p, 'finance.calc.rate')
     # ساعت‌های دستی: فقط عدد نامنفی
     overrides = {}
     raw_over = body.get('overrides') or {}
@@ -128,7 +132,11 @@ def fee_sheet_post(request: Request, body: Body = Depends(read_body), db: Sessio
     raw_sel = body.get('teachers') or []
     selected = {int(x) for x in (raw_sel if isinstance(raw_sel, list) else []) if str(x).isdigit()}
 
-    sheet = db.scalars(select(FeeSheet).where(FeeSheet.branch == branch, FeeSheet.term_id == term.id)).first()
+    # بدون دسترسی، ساعت‌های دستی و توضیحاتِ ذخیره‌شده دست‌نخورده می‌مانند
+    if not can(p, 'finance.calc.hours'):
+        overrides = dict(sheet.overrides or {}) if sheet else {}
+    if not can(p, 'finance.calc.notes'):
+        notes = dict(sheet.notes or {}) if sheet else {}
     if sheet is None:
         sheet = FeeSheet(branch=branch, term_id=term.id)
         db.add(sheet)

@@ -43,7 +43,10 @@ from ..permissions import (
 )
 from ..slide_defaults import DEPT_COLORS, DEPT_SLIDES
 from ..utils import gregorian_to_jalali, to_persian_digits
-from .classmgmt_classes import OFFICER_ONLY_OWN_BRANCH, _get_or_404, _not_allowed, check_limit
+from ..sections import can, require_perm
+from .classmgmt_classes import (
+    OFFICER_ONLY_OWN_BRANCH, _get_or_404, _not_allowed, check_limit, check_option_perms,
+)
 
 router = APIRouter(prefix='/api/classmgmt')
 
@@ -238,6 +241,9 @@ def seminars_create(request: Request, body: Body = Depends(read_body), db: Sessi
     data = _validate_seminar(db, body)
     sessions = data.pop('sessions')
     _seminar_officer_check(db, p, data.get('branch'))
+    check_option_perms(p, data)
+    if not can(p, 'edu.classes.publish'):
+        data['is_published'] = True
     for key in ('department', 'lesson', 'term', 'teacher'):
         if key in data:
             obj = data.pop(key)
@@ -268,6 +274,17 @@ def _seminars_update(request, pk, body, db, p, partial):
         if key in data:
             obj = data.pop(key)
             data[f'{key}_id'] = obj.id if obj is not None else None
+    changed = {k for k, value in data.items() if value != getattr(s, k)}
+    if 'is_published' in changed:
+        require_perm(p, 'edu.classes.publish')
+    check_option_perms(p, data, s)
+    if sessions is not None:
+        old = sorted((x.date, x.start_time, x.end_time)
+                     for x in db.scalars(select(SeminarSession).where(SeminarSession.seminar_id == s.id)))
+        if old != sorted((x['date'], x['start_time'], x['end_time']) for x in sessions):
+            changed.add('sessions')
+    if changed - {'is_published'}:
+        require_perm(p, 'edu.classes.seminar')
     for key, value in data.items():
         setattr(s, key, value)
     if sessions is not None:

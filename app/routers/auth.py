@@ -24,7 +24,7 @@ from ..db import get_db
 from ..models import Employee, EmployeeOTPCode, Member, OTPCode, User
 from ..permissions import ROLE_MANAGER, ROLE_OFFICER, STAFF_ROLES
 from ..security import check_password, make_password, make_session
-from ..sections import allowed_sections
+from ..sections import denied_permissions
 from ..sms import send_sms
 
 router = APIRouter(prefix='/api/auth', tags=['auth'])
@@ -64,7 +64,6 @@ def build_profile_payload(p: Principal) -> dict:
         'username': user.username,
         'first_name': user.first_name,
         'last_name': user.last_name,
-        'is_staff': bool(user.is_staff),
         'is_member': member is not None,
         'national_id': member.national_id if member else None,
         'membership_code': member.membership_code if member else None,
@@ -79,7 +78,7 @@ def build_profile_payload(p: Principal) -> dict:
         'employee_branch': employee.branch if employee else None,
         'employee_name': employee.name if employee else None,
         'employee_phone': employee.phone if employee else None,
-        'allowed_sections': allowed_sections(p),
+        'denied_permissions': denied_permissions(p),
     }
 
 

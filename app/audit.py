@@ -61,7 +61,7 @@ def actor_info(p):
         name = f'{p.user.first_name} {p.user.last_name}'.strip() or p.user.username
         return name, 'دانش‌پژوه', p.member.branch or ''
     full = f'{p.user.first_name} {p.user.last_name}'.strip() or p.user.username
-    return full, ('مدیر سیستم' if p.user.is_superuser else 'کاربر'), ''
+    return full, 'کاربر', ''
 
 
 def _clip(value, size):

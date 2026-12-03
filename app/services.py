@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""منطق مشترک core: نام‌کاربری، ساخت حساب، تأیید متقاضی (همان core/services.py جنگو)."""
+"""منطق مشترک core: نام‌کاربری، ساخت حساب، تأیید متقاضی."""
 import re
 
 from sqlalchemy import select
@@ -14,9 +14,9 @@ class ApprovalError(Exception):
 
 
 def create_user(db: Session, username, password, first_name='', last_name='') -> User:
-    """مثل User.objects.create_user: حساب عادی (نه مدیر سیستم) با رمز هش‌شده."""
+    """ساخت حساب ورود با رمز هش‌شده."""
     user = User(username=username, password=make_password(password), first_name=first_name, last_name=last_name,
-                email='', is_superuser=False, is_staff=False, is_active=True)
+                email='', is_active=True)
     db.add(user)
     db.flush()
     return user
@@ -25,9 +25,8 @@ def create_user(db: Session, username, password, first_name='', last_name='') ->
 def ensure_username_available(db: Session, username: str, exclude_user_pk=None) -> None:
     """
     مطمئن می‌شود نام کاربری قابل استفاده است، وگرنه ApprovalError:
-      ۱) حساب مدیر سیستم (superuser/staff): رد
-      ۲) حساب واقعی (نیروی انسانی یا دانش‌پژوه): رد
-      ۳) حساب «یتیم» (نه Employee نه Member): حذف می‌شود و نام آزاد می‌شود.
+      ۱) حساب واقعی (نیروی انسانی یا دانش‌پژوه): رد
+      ۲) حساب «یتیم» (نه Employee نه Member): حذف می‌شود و نام آزاد می‌شود.
     """
     q = select(User).where(User.username == username)
     if exclude_user_pk is not None:
@@ -35,8 +34,6 @@ def ensure_username_available(db: Session, username: str, exclude_user_pk=None) 
     user = db.scalars(q).first()
     if user is None:
         return
-    if user.is_superuser or user.is_staff:
-        raise ApprovalError(f'نام کاربری «{username}» متعلق به حساب مدیر سیستم است؛ نام کاربری دیگری وارد کنید.')
     has_employee = db.scalars(select(Employee.id).where(Employee.user_id == user.id)).first() is not None
     has_member = db.scalars(select(Member.id).where(Member.user_id == user.id)).first() is not None
     if has_employee or has_member:

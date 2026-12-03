@@ -1241,6 +1241,154 @@
     if(!isWeb || (isLocal && location.port !== '8000')) return 'http://127.0.0.1:8000/api';
     return location.origin + '/api';
   })();
+  // ======================================================================
+  // «دسترسی‌های خاص»: هر کارت/دکمه/فیلدی که مدیر کل بسته باشد پنهان یا قفل می‌شود.
+  // کلیدها همان app/sections.py هستند؛ قفل اصلی سمت سرور است و اینجا فقط ظاهر پنل.
+  // ======================================================================
+  (function(){
+    let denied = new Set();
+    window.opCan = function(key){ return !denied.has(key); };
+    const any = function(keys){ return keys.split(' ').some(window.opCan); };
+
+    // بخش‌ها: [نمای صفحه، کلیدها (باز بودن «یکی» کافی است)]
+    const VIEWS = {
+      training: 'edu',
+      courseDept: 'edu.departments edu.lessons edu.classes',
+      departments: 'edu.departments', lessons: 'edu.lessons',
+      classManagement: 'edu.classes', classDetails: 'edu.classes.students',
+      classExam: 'edu.scores edu.qbank', examScores: 'edu.scores', examQuestionBank: 'edu.qbank',
+      examQuestionRequests: 'edu.qbank.requests',
+      records: 'edu.records', calendar: 'edu.calendar', attendance: 'edu.attendance',
+      hr: 'hr.teachers hr.applicants hr.members',
+      hrTeachers: 'hr.teachers hr.applicants', hrTeachersApproved: 'hr.teachers',
+      hrTeachersApplicants: 'hr.applicants', hrMembers: 'hr.members',
+      feedback: 'fb.review.complaints fb.review.suggestions fb.survey',
+      review: 'fb.review.complaints fb.review.suggestions',
+      survey: 'fb.survey', classSurvey: 'fb.survey',
+      support: 'support',
+      notices: 'notices.all notices.class notices.member notices.history',
+      announcements: 'announce', finance: 'finance.calc'
+    };
+    window.opViewClosed = function(name){ return !!VIEWS[name] && !any(VIEWS[name]); };
+
+    // پنهان‌شدن: [کلیدها، انتخاب‌گرها] — وقتی هیچ‌کدام از کلیدها باز نباشد
+    const HIDE = [
+      ['edu.departments.toggle', '#btnConfirmDepts'],
+      ['edu.lessons.add', 'div:has(> .form-grid #lq_name)'],
+      ['edu.lessons.edit', '.lesson-edit-btn'],
+      ['edu.lessons.delete', '.lesson-delete-btn'],
+      ['edu.lessons.nocert', 'label:has(> #lq_nocert), .field:has(#l_nocert)'],
+      ['edu.classes.create edu.classes.seminar', '.class-subtab[data-classtab="insert"], .class-subview[data-classtab-view="insert"]'],
+      ['edu.classes.create', 'label:has(> input[name="ciEntryType"][value="class"])'],
+      ['edu.classes.seminar', 'label:has(> input[name="ciEntryType"][value="seminar"])'],
+      ['edu.classes.prereq', '.class-subtab[data-classtab="prereq"], .class-subview[data-classtab-view="prereq"]'],
+      ['edu.classes.virtual', 'label:has(> input[name="ciClassType"][value="مجازی"])'],
+      ['edu.classes.national', '#ci_national_field'],
+      ['edu.classes.special', '.field:has(> label > #ci_special), .field:has(> label > #f_class_special)'],
+      ['edu.classes.exam', '#ciExamStatusRow, #classExamStatusRow'],
+      ['edu.classes.age', '#ciAgeRow, #ciAgeRow + .form-grid, #ceAgeRow, #ceAgeRow + .form-grid'],
+      ['edu.classes.edit edu.classes.age edu.classes.exam edu.classes.special', '.class-edit-btn'],
+      ['edu.classes.delete', '.class-delete-btn'],
+      ['edu.classes.seminar_delete', '.seminar-delete-btn'],
+      ['edu.classes.students', '.class-details-btn'],
+      ['edu.classes.students.add', '.add-student-btn'],
+      ['edu.classes.students.remove', '.cd-remove-student'],
+      ['edu.classes.print', '.print-class-btn'],
+      ['edu.classes.excel', '.excel-class-btn'],
+      ['notices.class', '.class-sms-btn'],
+      ['edu.scores.save', '#btnSaveExamScores'],
+      ['edu.qbank.add', '#btnAddQuestion'],
+      ['edu.qbank.edit', '.question-edit-btn'],
+      ['edu.qbank.delete', '.question-delete-btn'],
+      ['edu.qbank.import', '#btnImportQuestions'],
+      ['edu.qbank.export_lesson', '#btnExportLessonQuestions'],
+      ['edu.qbank.export_all', 'div:has(> #btnExportAllQuestions)'],
+      ['edu.qbank.requests', '#btnQuestionRequests'],
+      ['edu.qbank.requests.approve', '[data-qrapprove]'],
+      ['edu.qbank.requests.reject', '[data-qrreject]'],
+      ['edu.records.certificate', '.rec-cert-btn:not(.rec-reset-btn)'],
+      ['edu.records.reset', '.rec-reset-btn'],
+      ['edu.records', '#senderRecordsBtn'],
+      ['edu.attendance.save', '[data-att], #attSave, input[data-all]'],
+      ['edu.attendance.excel', '#attXl'],
+      ['hr.teachers.info', '[onclick^="openTeacherInfoModal"]'],
+      ['hr.teachers.edit', '[onclick^="openTeacherEditModal"]'],
+      ['hr.teachers.edit.login', '.field:has(> #te_username), .field:has(#te_password)'],
+      ['hr.teachers.edit.iban', '.field:has(> #te_iban)'],
+      ['hr.teachers.delete', '[onclick^="deleteRealTeacher"]'],
+      ['hr.teachers.perm', '.teacher-perm-btn'],
+      ['hr.applicants.add', '#btnAddTeacher'],
+      ['hr.applicants.approve', '#applicantDetailApprove'],
+      ['hr.applicants.reject', '#applicantDetailReject, [onclick^="deleteApplicant"]'],
+      ['hr.members.edit', '.member-edit-btn'],
+      ['fb.review.complaints', '.review-subtab[data-reviewtab="complaints"], #reviewTabComplaints'],
+      ['fb.review.suggestions', '.review-subtab[data-reviewtab="suggestions"], #reviewTabSuggestions'],
+      ['fb.review.complaints.reply', '#complaintsTbody .review-reply-btn'],
+      ['fb.review.complaints.delete', '#complaintsTbody .review-delete-btn'],
+      ['fb.review.suggestions.reply', '#suggestionsTbody .review-reply-btn'],
+      ['fb.review.suggestions.delete', '#suggestionsTbody .review-delete-btn'],
+      ['fb.survey.customize', '#btnCustomizeClassSurvey, #btnResetClassSurvey'],
+      ['fb.survey.add', '#btnAddClassSurveyQuestion'],
+      ['fb.survey.edit', '#classSurveyQList [data-svq-action="up"], #classSurveyQList [data-svq-action="down"], #classSurveyQList [data-svq-action="edit"]'],
+      ['fb.survey.delete', '#classSurveyQList [data-svq-action="delete"]'],
+      ['support.reply', '#supportTbody .review-reply-btn'],
+      ['support.delete', '#supportTbody .review-delete-btn'],
+      ['notices.all notices.class notices.member', '#view-notices .table-wrap:has(#ntSend)'],
+      ['notices.history', '#view-notices .table-wrap:has(#ntHistory), #view-notices .table-wrap:has(#ntSend) ~ .page-title'],
+      ['announce.add', '#btnAddAnnounce'],
+      ['announce.edit', '.announce-edit-btn'],
+      ['announce.delete', '.announce-delete-btn'],
+      ['finance.print', '#feePrint'],
+      ['finance.excel', '#feeExcel'],
+      ['finance.calc.hours', '.fee-reset'],
+      ['account.edit', '#btnOpenMyProfile']
+    ];
+
+    // قفل (دیده می‌شود ولی تغییر نمی‌کند)
+    const LOCK = [
+      ['edu.departments.toggle', '#view-departments .member-active-toggle'],
+      ['edu.classes.publish', '.class-publish-toggle, .seminar-publish-toggle'],
+      ['edu.scores.save', '#view-examScores .attendance-btn'],
+      ['edu.attendance.save', '.att-tbl input[data-s]'],
+      ['bans.add', '.cd-ban-toggle:not(.is-on), .member-ban-toggle:not(.is-on)'],
+      ['bans.remove', '.cd-ban-toggle.is-on, .member-ban-toggle.is-on'],
+      ['hr.members.edit.identity', '#me_nid, #me_code'],
+      ['finance.calc.rate', '#feeRate'],
+      ['finance.calc.hours', '.fee-tbl input[data-c]'],
+      ['finance.calc.notes', '.fee-note input[data-note]']
+    ];
+
+    let lockSelector = '';
+    window.opApply = function(list){
+      denied = new Set(list || []);
+      const css = [];
+      Object.keys(VIEWS).forEach(function(v){
+        if(!window.opViewClosed(v)) return;
+        css.push('[data-goto="' + v + '"], .side-link[data-view="' + v + '"] { display:none !important; }');
+      });
+      // هر قاعده جدا نوشته می‌شود تا خطای یک انتخاب‌گر بقیه را از کار نیندازد
+      HIDE.forEach(function(r){ if(!any(r[0])) css.push(r[1] + ' { display:none !important; }'); });
+      const locked = LOCK.filter(function(r){ return !any(r[0]); }).map(function(r){ return r[1]; });
+      lockSelector = locked.join(', ');
+      if(lockSelector) css.push(lockSelector + ' { opacity:.55 !important; cursor:not-allowed !important; }');
+      const style = document.createElement('style');
+      style.id = 'opPermStyle';
+      style.textContent = css.join('\n');
+      document.head.appendChild(style);
+    };
+
+    // کنترل‌های قفل‌شده: نه کلیک، نه تایپ (حتی با صفحه‌کلید)
+    ['click', 'keydown', 'beforeinput'].forEach(function(type){
+      document.addEventListener(type, function(e){
+        if(!lockSelector || !e.target.closest || !e.target.closest(lockSelector)) return;
+        if(type === 'keydown' && e.key === 'Tab') return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if(type === 'click' && window.opToast) window.opToast('مدیر کل این دسترسی را برای شما بسته است');
+      }, true);
+    });
+  })();
+
   (function guardAdminPanel(){
     // __adminReady: پروفایل مسئول (و شعبه‌اش) برای بقیه‌ی اسکریپت‌ها
     window.__adminReady = new Promise(function(resolve){ window.__adminResolve = resolve; });
@@ -1252,6 +1400,7 @@
           return;
         }
         window.__adminProfile = data;
+        window.opApply(data.denied_permissions);
         const nameEl = document.getElementById('adminUserName');
         if(nameEl) nameEl.textContent = data.employee_name || 'مسئول آموزش';
         if(!(data.employee_branch || '').trim()){
@@ -3113,7 +3262,7 @@
         </button>
       </div>
       <div class="page-title">اعضا</div>
-      <div class="page-sub">جستجوی اعضا بر اساس کد ملی، نام یا کد عضویت. اطلاعات اعضای موجود از اینجا قابل ویرایش است؛ افزودن عضو یا دانش‌پژوه جدید فقط از پنل ادمین جنگو انجام می‌شود.</div>
+      <div class="page-sub">جستجوی اعضا بر اساس کد ملی، نام یا کد عضویت. اطلاعات اعضای موجود از اینجا قابل ویرایش است؛ افزودن عضو یا دانش‌پژوه جدید از این پنل ممکن نیست.</div>
 
       <div class="member-search-card">
           <div class="member-search-grid">
@@ -3977,7 +4126,7 @@
   </div>
 </div>
 
-<!-- Member Edit Modal: ویرایش اطلاعات یک عضو/دانش‌پژوه موجود (افزودن عضو فقط از پنل ادمین جنگو) -->
+<!-- Member Edit Modal: ویرایش اطلاعات یک عضو/دانش‌پژوه موجود (افزودن عضو اینجا ممکن نیست) -->
 <div class="modal-overlay" id="memberEditModalOverlay">
   <div class="modal-box" style="max-width:640px;">
     <div class="modal-head">
@@ -5495,7 +5644,7 @@
       showToast('لطفاً نام و شماره تماس را تکمیل کنید');
       return;
     }
-    if(!username){
+    if(!username && opCan('hr.teachers.edit.login')){
       showToast('لطفاً نام کاربری را وارد کنید');
       return;
     }
@@ -5513,6 +5662,8 @@
       address: document.getElementById('te_address').value.trim(),
     };
     if(teacherPasswordChanged && password) payload.password = password;
+    if(!opCan('hr.teachers.edit.login')){ delete payload.username; delete payload.password; }
+    if(!opCan('hr.teachers.edit.iban')) delete payload.iban;
     const saveBtn = document.getElementById('teacherEditModalSave');
     saveBtn.disabled = true;
     fetch(`${API_BASE_URL}/core/employees/${editingTeacherId}/`, {
@@ -5583,6 +5734,7 @@
   }
 
   function loadApplicants(){
+    if(!opCan('hr.applicants')){ TEACHER_APPLICANTS = []; return; }
     fetch(`${API_BASE_URL}/core/teacher-applicants/`, { credentials: 'include' })
       .then(res => res.ok ? res.json() : [])
       .then(list => { TEACHER_APPLICANTS = list || []; renderApplicants(); })
@@ -5634,7 +5786,7 @@
       </tr>
     `).join('');
   }
-  loadApplicants();
+  window.__adminReady.then(function(){ loadApplicants(); });
   document.getElementById('applicantSearch').addEventListener('input', renderApplicants);
 
   window.approveApplicant = function(id){
@@ -6217,6 +6369,7 @@
   document.getElementById('btnChangeSupBranch').addEventListener('click', () => openDeptBranchModal('support'));
 
   function loadFeedback(){
+    if(!opCan('fb.review.complaints') && !opCan('fb.review.suggestions') && !opCan('support')) return Promise.resolve();
     return fetch(`${API_BASE_URL}/feedback/`, { credentials: 'include' })
       .then(function(res){ return res.ok ? res.json() : Promise.reject(res.status); })
       .then(function(list){
@@ -6432,7 +6585,7 @@
   document.getElementById('qaModalClose').addEventListener('click', closeQaModal);
   qaOverlay.addEventListener('click', (e) => { if(e.target === qaOverlay) closeQaModal(); });
 
-  loadFeedback();
+  window.__adminReady.then(function(){ loadFeedback(); });
 
   // ---- مدیریت شعب: متصل به بک‌اند واقعی (/api/core/branches/) ----
   let BRANCHES = [];
@@ -6710,6 +6863,7 @@
     });
   }
   function loadAnnouncements(){
+    if(!opCan('announce')) return Promise.resolve();
     return annApi('/classmgmt/announcements/').then(function(data){
       ANNOUNCEMENTS = Array.isArray(data) ? data : (data && data.results) || [];
       renderAnnouncements();
@@ -6822,7 +6976,7 @@
   });
 
   document.getElementById('announceSearch').addEventListener('input', renderAnnouncements);
-  loadAnnouncements();
+  window.__adminReady.then(function(){ loadAnnouncements(); });
 
   // ---- دپارتمان‌ها (تعیین شعبات هر دپارتمان) ----
   // ---- دپارتمان‌ها و دپارتمان‌های فعال هر شعبه - حالا واقعاً از بک‌اند ----
@@ -8616,6 +8770,7 @@
     ntLoadHistory();
   }
   function ntLoadHistory(){
+    if(!opCan('notices.history')) return;
     ntApi('/classmgmt/notifications/sent/').then(rows => {
       const body = document.getElementById('ntHistory');
       body.innerHTML = (rows && rows.length) ? rows.map((r, i) => `<tr><td>${ntFa(i + 1)}</td><td>${ntEsc(r.title)}</td>
@@ -8960,7 +9115,30 @@
     renderClassExamToggle();
     classAge.set(c.ageLimitEnabled, c.minAge, c.maxAge);
     classDescInput.value = c.desc || '';
+    opLockClassForm();
     classOverlay.classList.add('open');
+  }
+  // فیلدهای فرم ویرایش کلاس ← دسترسی لازم برای تغییرشان
+  const OP_CLASS_FIELDS = [
+    ['edu.classes.edit', ['f_class_name', 'f_class_dept']],
+    ['edu.classes.edit.teacher', ['f_class_teacher']],
+    ['edu.classes.edit.capacity', ['f_class_capacity']],
+    ['edu.classes.edit.schedule', ['f_class_day']],
+    ['edu.classes.edit.gender', ['f_class_gender']],
+    ['edu.classes.edit', ['f_class_desc']]
+  ];
+  function opLockClassForm(){
+    OP_CLASS_FIELDS.forEach(([key, ids]) => ids.forEach(id => {
+      const el = document.getElementById(id);
+      if(el && !opCan(key)) el.disabled = true;
+    }));
+    if(!opCan('edu.classes.edit.schedule')){
+      ['f_class_start_block', 'f_class_entry_block'].forEach(id => {
+        const box = document.getElementById(id);
+        box.style.opacity = '.55';
+        box.querySelectorAll('button').forEach(b => { b.disabled = true; });
+      });
+    }
   }
   function closeClassModal(){ classOverlay.classList.remove('open'); }
   function deleteClass(id){
@@ -8992,17 +9170,18 @@
       return;
     }
     if(!editingClassId) return; // این مودال فقط برای ویرایش است
-    if(!classDaySelect.value){
+    const canSchedule = opCan('edu.classes.edit.schedule');
+    if(canSchedule && !classDaySelect.value){
       showToast('لطفاً روز برگزاری کلاس را انتخاب کنید');
       return;
     }
     const startTimeVal = getTimeSpinnerValue('f_class_start');
     const entryTimeVal = getTimeSpinnerValue('f_class_entry');
-    if(timeToMinutes(startTimeVal) >= timeToMinutes(entryTimeVal)){
+    if(canSchedule && timeToMinutes(startTimeVal) >= timeToMinutes(entryTimeVal)){
       showToast('ساعت شروع کلاس باید قبل از ساعت پایان کلاس باشد');
       return;
     }
-    const editAgeError = classAge.validate();
+    const editAgeError = opCan('edu.classes.age') ? classAge.validate() : null;
     if(editAgeError){
       showToast(editAgeError);
       return;
@@ -9028,10 +9207,30 @@
       ...classAge.get(),   // age_limit_enabled / min_age / max_age
     };
 
+    // فیلدهای بسته اصلاً فرستاده نمی‌شوند (مقدار قبلی‌شان دست‌نخورده می‌ماند)
+    const OP_PAYLOAD = {
+      'edu.classes.edit': ['name', 'department', 'branch', 'class_type'],
+      'edu.classes.edit.teacher': ['teacher'],
+      'edu.classes.edit.capacity': ['capacity'],
+      'edu.classes.edit.schedule': ['day', 'start_time', 'entry_time'],
+      'edu.classes.edit.gender': ['gender'],
+      'edu.classes.publish': ['is_published'],
+      'edu.classes.national': ['is_national'],
+      'edu.classes.exam': ['has_online_exam'],
+      'edu.classes.special': ['is_special'],
+      'edu.classes.age': ['age_limit_enabled', 'min_age', 'max_age']
+    };
+    let partial = false;
+    Object.keys(OP_PAYLOAD).forEach(key => {
+      if(opCan(key)) return;
+      OP_PAYLOAD[key].forEach(field => { delete payload[field]; });
+      partial = true;
+    });
+
     const saveBtn = document.getElementById('classModalSave');
     saveBtn.disabled = true;
     fetch(`${API_BASE_URL}/classmgmt/classes/${editingClassId}/`, {
-      method: 'PUT', credentials: 'include',
+      method: partial ? 'PATCH' : 'PUT', credentials: 'include',
       headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken') || '' },
       body: JSON.stringify(payload)
     })
@@ -11853,8 +12052,7 @@
 
   // ---- ویرایش اطلاعات اعضا (دکمه‌ی «ویرایش اطلاعات» جلوی هر عضو در صفحه‌ی اعضا) ----
   // اطلاعات یک عضو «موجود» از اینجا ویرایش و در دیتابیس سدا ذخیره می‌شود (PATCH /api/members/<id>/؛
-  // فقط مدیر/مسئول آموزش). افزودن عضو یا دانش‌پژوه جدید عمداً اینجا وجود ندارد و فقط از پنل ادمین جنگو
-  // ممکن است.
+  // فقط مدیر/مسئول آموزش). افزودن عضو یا دانش‌پژوه جدید عمداً اینجا وجود ندارد.
   const MEMBER_PROVINCES = ['آذربایجان غربی', 'آذربایجان شرقی', 'اردبیل', 'گیلان', 'مازندران', 'گلستان', 'خراسان شمالی', 'خراسان رضوی', 'خراسان جنوبی', 'زنجان', 'قزوین', 'البرز', 'تهران', 'قم', 'سمنان', 'مرکزی', 'همدان', 'کردستان', 'کرمانشاه', 'ایلام', 'لرستان', 'خوزستان', 'چهارمحال و بختیاری', 'کهگیلویه و بویراحمد', 'بوشهر', 'اصفهان', 'یزد', 'فارس', 'کرمان', 'هرمزگان', 'سیستان و بلوچستان'];
   let memberEditBranchNames = null;     // نام شعب واقعی (یک‌بار از سرور خوانده می‌شود)
   let memberEditTarget = null;          // عضوی که مودال برایش باز است
@@ -12919,6 +13117,7 @@
     'termAccess', 'termEnrollLimit', 'sectionAccess', 'hrManagers', 'generalSurvey', 'logs'];
   function goToViewCore(name){
     if(OFFICER_BLOCKED_VIEWS.indexOf(name) !== -1) name = 'dashboard';
+    if(window.opViewClosed(name)) name = 'dashboard';
     // با تقویم منقضی، فقط صفحه‌ی تقویم آموزشی باز می‌شود
     if(CAL_LOCKED && name !== 'calendar'){ name = 'calendar'; showToast('ابتدا تقویم آموزشی را به‌روز کنید'); }
     currentViewName = name;
@@ -12944,7 +13143,7 @@
     if(name === 'lessons') renderLessonBranchBar();
     if((name === 'classExam' || name === 'examScores' || name === 'examQuestionBank') && !pickedExamBranch) openDeptBranchModal('classExam');
     if(name === 'examQuestionBank' && pickedExamBranch) renderQbBranchBar();
-    if(name === 'examQuestionBank') qrLoadBadge();
+    if(name === 'examQuestionBank' && opCan('edu.qbank.requests')) qrLoadBadge();
     if(name === 'examQuestionRequests') qrLoad();
     if(name === 'hrTeachers' && !pickedTeachersBranch) openDeptBranchModal('teachers');
     if(name === 'hrTeachers' && pickedTeachersBranch && typeof renderTeachersBranchBar === 'function') renderTeachersBranchBar();
@@ -14165,6 +14364,25 @@
   // ======================================================================
   // پنل مسئول آموزش: همه‌ی بخش‌ها از ابتدا روی شعبه‌ی خودِ مسئول تنظیم می‌شوند
   // ======================================================================
+  // پیش‌فرض فرم‌ها طوری تنظیم می‌شود که گزینه‌ی بسته انتخاب‌شده نباشد
+  function opInitControls(){
+    window.opToast = showToast;
+    if(!opCan('edu.classes.create') && opCan('edu.classes.seminar')){
+      const seminar = document.querySelector('input[name="ciEntryType"][value="seminar"]');
+      seminar.checked = true;
+      seminar.dispatchEvent(new Event('change'));
+    }
+    if(!opCan('fb.review.complaints') && opCan('fb.review.suggestions')) goToReviewTab('suggestions');
+    // مخاطب‌های بسته از فهرست «ارسال اعلان» حذف می‌شوند
+    const audience = document.getElementById('ntAudience');
+    Array.from(audience.options).forEach(o => { if(!opCan('notices.' + o.value)) o.remove(); });
+    ntSyncAudience();
+    ['feeRate', 'me_nid', 'me_code'].forEach(id => {
+      const key = id === 'feeRate' ? 'finance.calc.rate' : 'hr.members.edit.identity';
+      if(!opCan(key)) document.getElementById(id).readOnly = true;
+    });
+  }
+
   window.__adminReady.then(function(me){
     const own = me.employee_branch.trim();
     pickedDeptBranch = pickedClassBranch = pickedSurveyBranch = pickedExamBranch = pickedTeachersBranch = own;
@@ -14177,6 +14395,7 @@
       try{ fn(); }catch(err){ console.error(err); }
     });
     loadDepartmentsAndLinks().then(renderDepartments);
+    try{ opInitControls(); }catch(err){ console.error(err); }
     document.body.style.visibility = 'visible';
   });
 
@@ -14413,6 +14632,7 @@
   }
   function loadClasses(){
     const body = $('attClassBody');
+    if(!opCan('edu.attendance')) return;
     const term = $('attTermSel').value, branch = $('attBranchSel').value;
     if(ROLE !== 'officer' && !branch){ body.innerHTML = '<tr class="empty-row"><td colspan="8">شعبه و دوره را انتخاب کنید</td></tr>'; return; }
     body.innerHTML = '<tr class="empty-row"><td colspan="8">در حال بارگذاری…</td></tr>';

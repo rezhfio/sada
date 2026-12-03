@@ -58,11 +58,9 @@ class User(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, info={'label': 'ID', 'pos': 0})
     password: Mapped[str] = mapped_column(String(128), nullable=False, default='', info={'label': 'گذرواژه', 'pos': 1})
-    is_superuser: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, info={'label': 'ابرکاربر', 'pos': 3})
     username: Mapped[str] = mapped_column(String(150), nullable=False, default='', unique=True, info={'label': 'نام کاربری', 'pos': 4})
     last_name: Mapped[str] = mapped_column(String(150), nullable=False, default='', info={'label': 'نام خانوادگی', 'pos': 6})
     email: Mapped[str] = mapped_column(String(254), nullable=False, default='', info={'label': 'آدرس ایمیل', 'pos': 7})
-    is_staff: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, info={'label': 'وضعیت کارمندی', 'pos': 8})
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, info={'label': 'فعال', 'pos': 9})
     date_joined: Mapped[datetime.datetime] = mapped_column(DateTime, nullable=False, default=_now, info={'label': 'تاریخ پیوستن', 'pos': 10})
     first_name: Mapped[str] = mapped_column(String(150), nullable=False, default='', info={'label': 'نام', 'pos': 5})

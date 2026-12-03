@@ -26,6 +26,7 @@ from ..db import get_db
 from ..member_profile import member_missing_fields
 from ..member_provinces import PROVINCES
 from ..models import Class, Enrollment, Member, MemberBan, Seminar, SeminarEnrollment, User
+from ..sections import require_perm
 from ..permissions import (
     NOT_AUTH, ROLE_MANAGER, ROLE_OFFICER, canonical_branch_name, officer_branch_name, require_staff, same_branch, staff_role,
 )
@@ -164,8 +165,8 @@ def members_list(national_id: str = '', membership_code: str = '', first_name: s
 
 @router.post('/')
 def members_create(p: Principal = Depends(require_staff)):
-    # ساخت عضو از این مسیر مجاز نیست؛ افزودن دانش‌پژوه فقط از پنل ادمین جنگو (فعلاً)
-    return JSONResponse({'detail': 'افزودن دانش‌پژوه فقط از پنل ادمین جنگو ممکن است.'}, status_code=405)
+    # ساخت عضو از این مسیر مجاز نیست
+    return JSONResponse({'detail': 'افزودن دانش‌پژوه از این پنل ممکن نیست.'}, status_code=405)
 
 
 # مسیر ثابتِ verify باید قبل از «/{pk}/» ثبت شود
@@ -306,6 +307,8 @@ def members_patch(pk: str, request: Request, body: Body = Depends(read_body), db
     audit = _member_audit(request, db)
     audit.before(member)
     data = _validate_member_update(db, member, body)
+    if any(k in data and data[k] != getattr(member, k) for k in ('national_id', 'membership_code')):
+        require_perm(p, 'hr.members.edit.identity')
     if staff_role(p) == ROLE_OFFICER:
         data.pop('branch', None)          # شعبه‌ی عضو را فقط مدیر کل تغییر می‌دهد
     user = db.get(User, member.user_id)

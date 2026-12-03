@@ -20,7 +20,7 @@ from starlette.concurrency import run_in_threadpool
 from .auth import CSRF_COOKIE, SESSION_COOKIE, load_principal
 from .config import BASE_DIR, DEBUG
 from .db import SessionLocal
-from .permissions import ROLE_MANAGER, ROLE_OFFICER, staff_role
+from .permissions import ROLE_MANAGER, staff_role
 from .common import ApiError, api_error_handler
 from .routers import auth as auth_router
 from .routers import calendar as calendar_router
@@ -36,7 +36,7 @@ from .routers import feedback as feedback_router
 from .routers import feedback_surveys as surveys_router
 from .routers import core as core_router
 from .routers import members as members_router
-from .sections import SECTION_LABELS, denied_sections, section_for_request
+from .sections import blocked_message
 from .security import read_session
 
 app = FastAPI(title='سامانه‌ی سدا', docs_url='/api/docs' if DEBUG else None, redoc_url=None, openapi_url='/api/openapi.json' if DEBUG else None)
@@ -75,7 +75,7 @@ async def api_guards(request: Request, call_next):
     محافظ‌های مشترک مسیرهای /api/:
       ۱) شناسایی کاربر از کوکی نشست و ذخیره در request.state.principal
       ۲) CSRF برای درخواست‌های نوشتنِ کاربر واردشده (هدر X-CSRFToken = کوکی csrftoken)
-      ۳) قفل «بخش‌های بسته‌شده» برای مسئول آموزش
+      ۳) قفل «دسترسی‌های بسته‌شده» برای مسئول آموزش
     """
     path = request.url.path
     if path.startswith('/api/'):
@@ -100,11 +100,9 @@ async def api_guards(request: Request, call_next):
                 return JSONResponse({'detail': st['message'], 'code': 'calendar_stale',
                                      'current_year': st['current_year'], 'latest_year': st['latest_year']},
                                     status_code=403)
-        if staff_role(principal) == ROLE_OFFICER:
-            section = section_for_request(path, request.method)
-            if section and section in denied_sections(principal):
-                return JSONResponse({'detail': f'مدیر کل دسترسی شما به بخش «{SECTION_LABELS[section]}» را بسته است.'},
-                                    status_code=403)
+        message = blocked_message(principal, path, request.method)
+        if message:
+            return JSONResponse({'detail': message}, status_code=403)
     return await call_next(request)
 
 
