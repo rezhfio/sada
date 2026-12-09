@@ -1660,45 +1660,6 @@
           </div>
         </div>
       
-<!-- تأییدیه‌ی خروج: قبل از خروج از حساب، پاپ‌آپ «بله / خیر» نشان داده می‌شود -->
-<style>
-  .lo-ov{position:fixed;inset:0;background:rgba(8,40,44,.55);display:none;align-items:center;justify-content:center;z-index:100000;padding:16px;}
-  .lo-ov.open{display:flex;}
-  .lo-box{background:#fff;border-radius:16px;padding:26px 24px 20px;max-width:360px;width:100%;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.3);font-family:inherit;direction:rtl;}
-  .lo-box h4{font-size:16px;font-weight:800;color:#0b4b54;margin:0 0 8px;}
-  .lo-box p{font-size:14px;color:#3b5153;line-height:1.9;margin:0 0 18px;}
-  .lo-actions{display:flex;gap:10px;justify-content:center;}
-  .lo-actions button{font-family:inherit;font-size:14px;font-weight:700;border:none;border-radius:10px;padding:10px 28px;cursor:pointer;}
-  .lo-yes{background:#c0392b;color:#fff;}
-  .lo-no{background:#e6eeee;color:#0b4b54;}
-</style>
-<div class="lo-ov" id="loOverlay" role="dialog" aria-modal="true" aria-labelledby="loTitle">
-  <div class="lo-box">
-    <h4 id="loTitle">خروج از پنل</h4>
-    <p>آیا از خروج از پنل خود مطمئن هستید؟</p>
-    <div class="lo-actions"><button type="button" class="lo-yes" id="loYes">بله</button><button type="button" class="lo-no" id="loNo">خیر</button></div>
-  </div>
-</div>
-<script>
-  // هر کلیک روی «خروج» (دسکتاپ یا موبایل) اول متوقف می‌شود؛ فقط با «بله» همان کلیک دوباره اجرا می‌شود
-  (function(){
-    var ov = document.getElementById('loOverlay'), pending = null, ok = false;
-    document.addEventListener('click', function(e){
-      var b = e.target.closest && e.target.closest('#logoutBtn, #logoutBtnMobile');
-      if(!b) return;
-      if(ok) return;                          // کلیکِ تأییدشده (و کلیک‌های زنجیره‌ایِ همان خروج، مثل دکمه‌ی موبایل): handler اصلیِ خروج اجرا شود
-      e.stopImmediatePropagation(); e.preventDefault();
-      pending = b; ov.classList.add('open');
-    }, true);
-    document.getElementById('loNo').addEventListener('click', function(){ ov.classList.remove('open'); pending = null; });
-    ov.addEventListener('click', function(e){ if(e.target === ov){ ov.classList.remove('open'); pending = null; } });
-    document.addEventListener('keydown', function(e){ if(e.key === 'Escape'){ ov.classList.remove('open'); pending = null; } });
-    document.getElementById('loYes').addEventListener('click', function(){
-      ov.classList.remove('open');
-      if(pending){ ok = true; var b = pending; pending = null; b.click(); setTimeout(function(){ ok = false; }, 0); }
-    });
-  })();
-</script>
 </body>
       </html>
     `);
@@ -2283,6 +2244,44 @@
     if(logoutBtnMobile) logoutBtnMobile.addEventListener('click', function(){ logoutBtn.click(); });
   })();
 </script>
-<script src="sada-select.js"></script>
+<!-- تأییدیه‌ی خروج: قبل از خروج از حساب، پاپ‌آپ «بله / خیر» نشان داده می‌شود -->
+<style>
+  .lo-ov{position:fixed;inset:0;background:rgba(8,40,44,.55);display:none;align-items:center;justify-content:center;z-index:100000;padding:16px;}
+  .lo-ov.open{display:flex;}
+  .lo-box{background:#fff;border-radius:16px;padding:26px 24px 20px;max-width:360px;width:100%;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.3);font-family:inherit;direction:rtl;}
+  .lo-box h4{font-size:16px;font-weight:800;color:#0b4b54;margin:0 0 8px;}
+  .lo-box p{font-size:14px;color:#3b5153;line-height:1.9;margin:0 0 18px;}
+  .lo-actions{display:flex;gap:10px;justify-content:center;}
+  .lo-actions button{font-family:inherit;font-size:14px;font-weight:700;border:none;border-radius:10px;padding:10px 28px;cursor:pointer;}
+  .lo-yes{background:#c0392b;color:#fff;}
+  .lo-no{background:#e6eeee;color:#0b4b54;}
+</style>
+<div class="lo-ov" id="loOverlay" role="dialog" aria-modal="true" aria-labelledby="loTitle">
+  <div class="lo-box">
+    <h4 id="loTitle">خروج از پنل</h4>
+    <p>آیا از خروج از پنل خود مطمئن هستید؟</p>
+    <div class="lo-actions"><button type="button" class="lo-yes" id="loYes">بله</button><button type="button" class="lo-no" id="loNo">خیر</button></div>
+  </div>
+</div>
+<script>
+  // هر کلیک روی «خروج» (دسکتاپ یا موبایل) اول متوقف می‌شود؛ فقط با «بله» همان کلیک دوباره اجرا می‌شود
+  (function(){
+    var ov = document.getElementById('loOverlay'), pending = null, ok = false;
+    document.addEventListener('click', function(e){
+      var b = e.target.closest && e.target.closest('#logoutBtn, #logoutBtnMobile');
+      if(!b) return;
+      if(ok) return;                          // کلیکِ تأییدشده (و کلیک‌های زنجیره‌ایِ همان خروج، مثل دکمه‌ی موبایل): handler اصلیِ خروج اجرا شود
+      e.stopImmediatePropagation(); e.preventDefault();
+      pending = b; ov.classList.add('open');
+    }, true);
+    document.getElementById('loNo').addEventListener('click', function(){ ov.classList.remove('open'); pending = null; });
+    ov.addEventListener('click', function(e){ if(e.target === ov){ ov.classList.remove('open'); pending = null; } });
+    document.addEventListener('keydown', function(e){ if(e.key === 'Escape'){ ov.classList.remove('open'); pending = null; } });
+    document.getElementById('loYes').addEventListener('click', function(){
+      ov.classList.remove('open');
+      if(pending){ ok = true; var b = pending; pending = null; b.click(); setTimeout(function(){ ok = false; }, 0); }
+    });
+  })();
+</script>
 </body>
 </html>
