@@ -7,6 +7,7 @@
 from typing import Any, Optional
 import datetime
 
+from sqlalchemy import true as sa_true
 from sqlalchemy import BigInteger, Boolean, CheckConstraint, Date, DateTime, Float, ForeignKey, Index, Integer, JSON, String, Text, UniqueConstraint, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -163,6 +164,7 @@ class Branch(Base):
     address: Mapped[str] = mapped_column(String(300), nullable=False, default='', info={'label': 'آدرس', 'pos': 3})
     phone: Mapped[str] = mapped_column(String(30), nullable=False, default='', info={'label': 'شماره تلفن', 'pos': 4})
     province: Mapped[str] = mapped_column(String(100), nullable=False, default='', info={'label': 'استان', 'pos': 2})
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=sa_true(), info={'label': 'فعال', 'pos': 5})
 
 
 class TeacherApplicant(Base):

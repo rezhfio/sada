@@ -27,7 +27,7 @@ from .. import throttle, vfields
 from ..auth import Principal, current_principal
 from ..ban_utils import jalali_str
 from ..class_common import public_registration_enabled, site_settings
-from ..common import (
+from ..common import (detail_error, 
     MSG_NULL, MSG_REQUIRED, ApiError, Audit, Body, FieldError, Validator, _MISSING, delete_media, forbidden, iso,
     media_url, not_found, read_body, save_upload,
 )
@@ -310,6 +310,8 @@ def seminars_patch(pk: str, request: Request, body: Body = Depends(read_body), d
 def seminars_delete(pk: str, request: Request, db: Session = Depends(get_db),
                     p: Principal | None = Depends(read_open_write_staff)):
     s = _seminar_for_write(db, p, pk)
+    if db.scalar(select(func.count(SeminarEnrollment.id)).where(SeminarEnrollment.seminar_id == s.id)):
+        raise detail_error('این سمینار دانش‌پژوه ثبت‌نام‌شده دارد و حذف نمی‌شود؛ به‌جای آن آن را غیرفعال کنید.')
     audit = _seminar_audit(request)
     audit.before(s)
     # ثبت‌نام‌های سمینار می‌مانند و فقط ارجاعشان خالی می‌شود (SET_NULL)

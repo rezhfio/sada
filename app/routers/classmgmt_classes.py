@@ -19,7 +19,7 @@ from .. import notify, section_access, term_access, throttle, vfields
 from ..auth import Principal, current_principal
 from ..ban_utils import auto_ban_days, jalali_str, today
 from ..class_common import fk_text, public_registration_enabled, site_settings
-from ..common import ApiError, Audit, Body, Validator, forbidden, iso, not_found, read_body
+from ..common import ApiError, Audit, detail_error, Body, Validator, forbidden, iso, not_found, read_body
 from ..db import get_db
 from ..enroll_snapshot import duration_hours_raw, fill_snapshot
 from ..member_profile import INCOMPLETE_INFO_MESSAGE, member_missing_fields
@@ -409,6 +409,8 @@ def classes_delete(pk: str, request: Request, db: Session = Depends(get_db),
                    p: Principal | None = Depends(read_open_write_staff)):
     from ..enroll_snapshot import keep_before_class_delete
     c = _class_for_write(db, p, pk)
+    if db.scalar(select(func.count(Enrollment.id)).where(Enrollment.class_obj_id == c.id)):
+        raise detail_error('این کلاس دانش‌پژوه ثبت‌نام‌شده دارد و حذف نمی‌شود؛ به‌جای آن کلاس را غیرفعال کنید.')
     audit = _class_audit(request)
     audit.before(c)
     keep_before_class_delete(db, [c.id])      # نسخه‌ی ثابت اطلاعات کلاس روی ثبت‌نام‌ها می‌ماند

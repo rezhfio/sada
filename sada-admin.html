@@ -2333,7 +2333,7 @@
                 <th>زمان کلاس</th>
                 <th>ظرفیت</th>
                 <th>ثبت‌نامی در کلاس‌ها</th>
-                <th>نمایش عمومی</th>
+                <th>فعال / غیرفعال</th>
                 <th>عملیات</th>
               </tr>
             </thead>
@@ -5248,7 +5248,7 @@
           hasLogin: s.has_login,
           // مدیرانِ آموزش نمی‌توانند ردیف یکدیگر را ویرایش/حذف کنند (و حساب خود را حذف نمی‌کنند)؛ سرور تعیین می‌کند
           canManage: s.can_manage !== false,
-          canDelete: s.can_delete !== false,
+          canToggle: !!s.can_toggle, active: s.is_active !== false,
         }));
         if(typeof renderManagers === 'function') renderManagers();
         if(typeof renderEmployeesCountBadge === 'function') renderEmployeesCountBadge();
@@ -5297,7 +5297,7 @@
 
     body.innerHTML = filtered.map(e => `
       <tr data-id="${e.id}">
-        <td class="emp-name">${e.name}</td>
+        <td class="emp-name">${e.name}${e.active ? '' : ' <span class="dept-empty">(غیرفعال)</span>'}</td>
         <td>${e.role}</td>
         <td>${e.branch ? `<span class="dept-tag">${e.branch}</span>` : '<span class="dept-empty">—</span>'}</td>
         <td>${e.phone}</td>
@@ -5311,11 +5311,9 @@
             <button class="icon-btn" title="دسترسی‌های خاص (باز/بسته‌کردن بخش‌ها)" onclick="openManagerAccess(${e.id})">
               <svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
             </button>` : ''}
-            ${e.canDelete ? `
-            <button class="icon-btn danger" title="حذف" onclick="deleteEmp(${e.id})">
-              <svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></svg>
-            </button>` : ''}
-            ${(!e.canManage && !e.canDelete) ? '<span class="dept-empty" title="مدیران آموزش نمی‌توانند اطلاعات یا مجوز یکدیگر را تغییر دهند یا یکدیگر را حذف کنند">—</span>' : ''}
+            ${e.canToggle ? `
+            <button class="toggle-switch-sm ${e.active ? 'is-on' : ''}" type="button" title="فعال / غیرفعال (غیرفعال = ورود ممنوع)" onclick="toggleEmp(${e.id})"><span class="knob"></span></button>` : ''}
+            ${(!e.canManage && !e.canToggle) ? '<span class="dept-empty" title="مدیران آموزش نمی‌توانند اطلاعات یا مجوز یکدیگر را تغییر دهند یا یکدیگر را حذف کنند">—</span>' : ''}
           </div>
         </td>
       </tr>
@@ -5347,6 +5345,12 @@
     text.textContent = node.label;
     label.appendChild(cb);
     label.appendChild(text);
+    if(node.default_closed){
+      const tag = document.createElement('span');
+      tag.className = 'perm-count';
+      tag.textContent = 'پیش‌فرض بسته';
+      label.appendChild(tag);
+    }
     row.appendChild(label);
     box.appendChild(row);
     if(node.children.length){
@@ -6312,7 +6316,6 @@
           <td><span class="status-tag ${answered ? 'status-active' : 'status-leave'}">${answered ? 'پاسخ داده شد' : 'بررسی نشده'}</span></td>
           <td class="row-actions">
             <div class="icon-btn review-reply-btn" data-id="${it.id}" title="${answered ? 'مشاهده/ویرایش پاسخ' : 'ثبت پاسخ'}"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></div>
-            <div class="icon-btn danger review-delete-btn" data-id="${it.id}" title="حذف"><svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg></div>
           </td>
         </tr>`;
     }).join('');
@@ -6361,7 +6364,6 @@
           <td><span class="status-tag ${answered ? 'status-active' : 'status-leave'}">${answered ? 'پاسخ داده شد' : 'بررسی نشده'}</span></td>
           <td class="row-actions">
             <div class="icon-btn review-reply-btn" data-id="${it.id}" title="${answered ? 'مشاهده/ویرایش پاسخ' : 'ثبت پاسخ'}"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></div>
-            <div class="icon-btn danger review-delete-btn" data-id="${it.id}" title="حذف"><svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path></svg></div>
           </td>
         </tr>`;
     }).join('');
@@ -6511,8 +6513,7 @@
     document.getElementById(tbodyId).addEventListener('click', function(e){
       const senderLink = e.target.closest('.fb-sender-link');
       const replyBtn = e.target.closest('.review-reply-btn');
-      const deleteBtn = e.target.closest('.review-delete-btn');
-      const clicked = senderLink || replyBtn || deleteBtn;
+      const clicked = senderLink || replyBtn;
       if(!clicked) return;
       const id = Number(clicked.dataset.id);
       const item = FEEDBACK_ITEMS.find(function(it){ return it.id === id; });
@@ -6527,10 +6528,6 @@
         openReplyModal(item);
         return;
       }
-      if(!confirm('آیا از حذف این مورد مطمئن هستید؟ این کار قابل بازگشت نیست.')) return;
-      feedbackApi(`/feedback/${id}/`, 'DELETE')
-        .then(function(){ showToast('مورد حذف شد'); return loadFeedback(); })
-        .catch(function(err){ showToast(err.message || 'خطا در حذف؛ دوباره تلاش کنید'); });
     });
   });
 
@@ -6646,13 +6643,13 @@
     body.innerHTML = filtered.map((b, i) => `
       <tr data-id="${b.id}">
         <td>${toPersianDigits(i + 1)}</td>
-        <td>${b.name}</td>
+        <td>${b.name}${b.is_active === false ? ' <span class="dept-empty">(غیرفعال)</span>' : ''}</td>
         <td>${b.province ? b.province : '<span class="dept-empty">— (تعیین نشده)</span>'}</td>
         <td>${b.address ? b.address : '—'}</td>
         <td dir="ltr" style="text-align:right;">${b.phone ? toPersianDigits(b.phone) : '—'}</td>
         <td class="row-actions">
           <div class="icon-btn branch-edit-btn" title="ویرایش"><svg viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg></div>
-          <div class="icon-btn danger branch-delete-btn" title="حذف"><svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg></div>
+          <button class="toggle-switch-sm branch-toggle-btn ${b.is_active === false ? '' : 'is-on'}" type="button" title="فعال / غیرفعال (غیرفعال = مدیران شعبه نمی‌توانند وارد شوند؛ دانش‌پژوهان می‌توانند)"><span class="knob"></span></button>
         </td>
       </tr>
     `).join('');
@@ -6660,8 +6657,8 @@
     body.querySelectorAll('.branch-edit-btn').forEach(btn => {
       btn.addEventListener('click', () => openEditBranch(Number(btn.closest('tr').dataset.id)));
     });
-    body.querySelectorAll('.branch-delete-btn').forEach(btn => {
-      btn.addEventListener('click', () => deleteBranch(Number(btn.closest('tr').dataset.id)));
+    body.querySelectorAll('.branch-toggle-btn').forEach(btn => {
+      btn.addEventListener('click', () => toggleBranch(Number(btn.closest('tr').dataset.id)));
     });
   }
 
@@ -6724,63 +6721,18 @@
     branchOverlay.classList.add('open');
   }
   function closeBranchModal(){ branchOverlay.classList.remove('open'); }
-  function deleteBranch(id){
+  function toggleBranch(id){
     const b = BRANCHES.find(x => x.id === id);
     if(!b) return;
-    // اول پیامدهای حذف را از سرور می‌پرسیم تا مدیر بداند دقیقاً چه چیزی حذف می‌شود
-    fetch(`${API_BASE_URL}/core/branches/${id}/impact/`, { credentials: 'include' })
-      .then(function(res){ return res.ok ? res.json() : null; })
-      .then(function(impact){
-        if(!impact){
-          showToast('دریافت پیامدهای حذف شعبه از سرور ممکن نشد؛ دوباره تلاش کنید');
-          return;
-        }
-        if(impact.managers > 0){
-          showToast('این شعبه مدیر کل دارد و حذف نمی‌شود؛ ابتدا شعبه‌ی آن مدیر را عوض کنید');
-          return;
-        }
-        const n = function(v){ return toPersianDigits(v); };
-        // با حذف شعبه «همه‌چیزِ آن» برای همیشه حذف می‌شود؛ فهرست دقیقش پیش از تأیید نشان داده می‌شود
-        const items = [
-          [impact.officers, 'مسئول آموزش'],
-          [impact.teachers, 'مدرس'],
-          [impact.classes, 'کلاس'],
-          [impact.seminars, 'سمینار'],
-          [impact.lessons, 'درس'],
-          [impact.departments, 'دپارتمانِ فعال‌شده‌ی شعبه'],
-          [impact.applicants, 'درخواست همکاری مدرس'],
-          [impact.feedback, 'انتقاد/پیشنهاد']
-        ].filter(function(x){ return x[0] > 0; });
-        let msg = `آیا از حذف شعبه‌ی «${b.name}» مطمئن هستید؟`;
-        if(items.length){
-          msg = `⚠️ حذف شعبه‌ی «${b.name}» غیرقابل بازگشت است و همه‌ی اطلاعات آن برای همیشه حذف می‌شود:\n\n` +
-            items.map(function(x){ return `• ${n(x[0])} ${x[1]}`; }).join('\n') +
-            '\n\n(لاگ‌ها حذف نمی‌شوند.)';
-        }
-        // اعضا (دانش‌پژوهان) با حذف شعبه حذف نمی‌شوند؛ حساب، ثبت‌نام‌ها و سوابقشان می‌ماند
-        if(impact.members > 0){
-          msg += `\n\n${n(impact.members)} عضو (دانش‌پژوه) این شعبه حذف نمی‌شوند؛ حساب، ثبت‌نام‌ها و سوابقشان می‌ماند.`;
-        }
-        if(!confirm(msg)) return;
-        // کلاس/سمینار دارد: تأیید دوم با تایپ نام شعبه، تا با یک کلیک اشتباهی حذف نشود
-        if(impact.classes > 0 || impact.seminars > 0){
-          const typed = prompt(`برای تأیید نهایی، نام شعبه را دقیقاً تایپ کنید:\n«${b.name}»`);
-          if(typed === null) return;
-          if(typed.trim() !== b.name){
-            showToast('نام واردشده با نام شعبه یکی نیست؛ حذف انجام نشد');
-            return;
-          }
-        }
-        return apiWrite(`/core/branches/${id}/`, 'DELETE').then(function(){
-          BRANCHES = BRANCHES.filter(x => x.id !== id);
-          renderBranches();
-          reloadBranchDependentLists();
-          showToast('شعبه حذف شد');
-        });
-      })
-      .catch(function(err){
-        if(err && err.message !== 'auth-required') showToast(err.message);
-      });
+    const next = b.is_active === false;
+    if(!next && !confirm(`با غیرفعال‌شدن شعبه‌ی «${b.name}» مدیران (مسئولان آموزش) آن دیگر نمی‌توانند وارد شوند؛ دانش‌پژوهان همچنان وارد می‌شوند. ادامه می‌دهید؟`)) return;
+    apiWrite(`/core/branches/${id}/`, 'PATCH', { is_active: next }).then(function(updated){
+      b.is_active = updated && updated.is_active !== undefined ? updated.is_active : next;
+      renderBranches();
+      showToast(b.is_active ? 'شعبه فعال شد' : 'شعبه غیرفعال شد');
+    }).catch(function(err){
+      if(err && err.message !== 'auth-required') showToast(err.message);
+    });
   }
 
   document.getElementById('btnAddBranch').addEventListener('click', openAddBranch);
@@ -8409,12 +8361,12 @@
         <td>${finNum(s.capacity)}</td>
         <td>${finNum(s.enrolled_count)}</td>
         <td>
-          <button class="toggle-switch-sm seminar-publish-toggle ${s.is_published ? 'is-on' : ''}" type="button" aria-label="نمایش عمومی این سمینار">
+          <button class="toggle-switch-sm seminar-publish-toggle ${s.is_published ? 'is-on' : ''}" type="button" aria-label="فعال / غیرفعال کردن این سمینار" title="فعال / غیرفعال">
             <span class="knob"></span>
           </button>
         </td>
         <td class="row-actions">
-          <div class="icon-btn danger seminar-delete-btn" title="حذف"><svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path></svg></div>
+          ${(s.enrolled_count || 0) === 0 ? `<div class="icon-btn danger seminar-delete-btn" title="حذف"><svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path></svg></div>` : ''}
         </td>
       </tr>`;
     }).join('');
@@ -8466,7 +8418,7 @@
         <td>${c.capacity ? toPersianDigits(c.capacity) : '—'}</td>
         <td>${toPersianDigits(c.studentsCount || 0)}</td>
         <td>
-          <button class="toggle-switch-sm class-publish-toggle ${c.published ? 'is-on' : ''}" type="button" aria-label="نمایش عمومی این کلاس">
+          <button class="toggle-switch-sm class-publish-toggle ${c.published ? 'is-on' : ''}" type="button" aria-label="فعال / غیرفعال کردن این کلاس" title="فعال / غیرفعال">
             <span class="knob"></span>
           </button>
           ${!c.published ? '<div style="color:#c14848;font-size:11px;margin-top:4px;white-space:nowrap;">عدم تشکیل کلاس</div>' : ''}
@@ -8478,7 +8430,7 @@
             <svg viewBox="0 0 48 48"><rect x="4" y="6" width="40" height="36" rx="4" fill="#1D6F42"></rect><rect x="4" y="6" width="22" height="36" rx="4" fill="#1D6F42"></rect><path d="M11 16l4.2 8L11 32h3.6l2.6-5.4L19.8 32H23.4l-4.2-8 4.2-8h-3.6l-2.4 5.2L15 16H11z" fill="#fff"></path><rect x="26" y="6" width="18" height="36" rx="4" fill="#2A8C4A"></rect><path d="M30 14h10v3H30zM30 20h10v3H30zM30 26h10v3H30zM30 32h6v3h-6z" fill="#fff"></path></svg>
           </div>
           <div class="icon-btn class-edit-btn" title="ویرایش"><svg viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg></div>
-          <div class="icon-btn danger class-delete-btn" title="حذف"><svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg></div>
+          ${(c.studentsCount || 0) === 0 ? `<div class="icon-btn danger class-delete-btn" title="حذف"><svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg></div>` : ''}
           <div class="icon-btn class-sms-btn" title="اعلانات"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path><line x1="7" y1="9" x2="17" y2="9"></line><line x1="7" y1="13" x2="13" y2="13"></line></svg></div>
           <div class="icon-btn class-details-btn" title="جزئیات کلاس"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg></div>
         </td>
@@ -13398,23 +13350,25 @@
     empOverlay.classList.add('open');
   };
 
-  window.deleteEmp = function(id){
+  window.toggleEmp = function(id){
     const e = EMPLOYEES.find(x => x.id === id);
     if(!e) return;
-    if(!confirm(`آیا از حذف «${e.name}» مطمئن هستید؟`)) return;
+    const next = !e.active;
+    if(!next && !confirm(`با غیرفعال‌شدن «${e.name}» دیگر نمی‌تواند وارد سایت شود. ادامه می‌دهید؟`)) return;
     fetch(`${API_BASE_URL}/core/staff/${id}/`, {
-      method: 'DELETE', credentials: 'include',
-      headers: { 'X-CSRFToken': getCookie('csrftoken') || '' }
+      method: 'PATCH', credentials: 'include',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken') || '' },
+      body: JSON.stringify({ is_active: next })
     })
       .then(async res => {
-        if(!res.ok && res.status !== 204){
+        if(!res.ok){
           const data = await res.json().catch(() => null);
           throw new Error(extractApiError(data));
         }
         return loadManagers();
       })
-      .then(() => showToast('متصدی حذف شد'))
-      .catch(err => showToast((err && err.message) || 'خطا در حذف متصدی؛ دوباره تلاش کنید'));
+      .then(() => showToast(next ? 'متصدی فعال شد' : 'متصدی غیرفعال شد'))
+      .catch(err => showToast((err && err.message) || 'خطا در تغییر وضعیت؛ دوباره تلاش کنید'));
   };
 
   function closeEmpModal(){ empOverlay.classList.remove('open'); }

@@ -33,7 +33,7 @@ from ..permissions import (
     ROLE_MANAGER, ROLE_OFFICER, ROLE_TEACHER, STAFF_ROLES, canonical_branch_name, officer_branch_name,
     require_manager, require_staff, same_branch, staff_role,
 )
-from ..sections import ALL_KEYS, LABELS, PATHS, TREE, can, require_perm, stored_denied
+from ..sections import ALL_KEYS, GRANT_KEYS, LABELS, PATHS, TREE, can, pack, require_perm, stored_denied, stored_grants
 from ..security import make_password
 from ..services import ApprovalError, approve_teacher_applicant, create_user, ensure_username_available
 from ..utils import gregorian_to_jalali
@@ -106,7 +106,8 @@ def _ensure_password_strength(password):
 # شعب
 # ---------------------------------------------------------------------------
 def branch_out(b: Branch):
-    return {'id': b.id, 'name': b.name, 'province': b.province, 'address': b.address, 'phone': b.phone}
+    return {'id': b.id, 'name': b.name, 'province': b.province, 'address': b.address, 'phone': b.phone,
+            'is_active': b.is_active}
 
 
 def _validate_branch(db, body: Body, instance=None, partial=False):
@@ -129,7 +130,12 @@ def _validate_branch(db, body: Body, instance=None, partial=False):
             v.out['province'] = value
     v.char('address', required=False, allow_blank=True, max_length=300)
     v.char('phone', required=False, allow_blank=True, max_length=30)
+    if 'is_active' in body:
+        if not isinstance(body.get('is_active'), bool):
+            raise ApiError({'is_active': ['مقدار فعال/غیرفعال نامعتبر است.']}, 400)
     out = v.finish()
+    if 'is_active' in body:
+        out['is_active'] = body.get('is_active')
     if instance is None and not out.get('province'):
         raise ApiError({'province': ['استان شعبه را انتخاب کنید.']}, 400)
     return out
@@ -201,48 +207,24 @@ def branches_patch(pk: str, request: Request, body: Body = Depends(read_body), d
 @router.delete('/branches/{pk}/')
 def branches_delete(pk: str, request: Request, db: Session = Depends(get_db),
                     p: Principal = Depends(require_manager)):
-    branch = _get_or_404(db, Branch, pk)
-    audit = Audit(request, 'settings', 'شعبه', label_field='name', branch_field='name')
-    audit.before(branch)
-    people = employees_of_branch(db, branch.name)
-    if any(e.role == ROLE_MANAGER for e in people):
-        raise detail_error(
-            'این شعبه مدیر کل دارد و حذف نمی‌شود. ابتدا شعبه‌ی آن مدیر را عوض کنید '
-            '(مدیران آموزش با حذف شعبه حذف نمی‌شوند).')
-    pending = []   # لاگ‌ها بعد از commit ثبت می‌شوند
-    for person in people:
-        is_teacher = person.role == ROLE_TEACHER
-        user = db.get(User, person.user_id) if person.user_id else None
-        label = person.name
-        db.delete(person)
-        db.flush()
-        # حذف Employee به‌تنهایی حساب User را حذف نمی‌کند و نام‌کاربری برای همیشه قفل می‌ماند
-        if user is not None:
-            db.delete(user)
-            db.flush()
-        pending.append((
-            'teacher' if is_teacher else 'staff',
-            'teacher_delete_by_branch' if is_teacher else 'staff_delete_by_branch',
-            f'حذف {"مدرس" if is_teacher else "مسئول آموزش"} «{label}» به‌دلیل حذف شعبه‌ی «{branch.name}»',
-            dict(target_type='مدرس' if is_teacher else 'مدیر/مسئول آموزش', target_label=label, branch=branch.name)))
-    counts = delete_branch_data(db, branch.name)
-    if counts:
-        pending.append((
-            'settings', 'branch_delete_data',
-            f'حذف اطلاعات شعبه‌ی «{branch.name}»: ' + '، '.join(f'{n} {t}' for t, n in counts.items()),
-            dict(target_type='شعبه', target_label=branch.name, branch=branch.name)))
-    db.delete(branch)
-    db.commit()
-    for category, code, summary, kw in pending:
-        audit_mod.record(request, category, code, summary, **kw)
-    audit.delete('branch_delete', 'حذف شعبه')
-    return _no_content()
+    raise detail_error('شعبه حذف نمی‌شود؛ به‌جای آن شعبه را غیرفعال کنید.')
 
 
 # ---------------------------------------------------------------------------
 # نیروی انسانی (مدرسین)
 # ---------------------------------------------------------------------------
-# فیلدهایی که حتی بدون دسترسی به «مدرسین» هم لازم‌اند (مثلاً فهرست مدرس در فرم کلاس)
+def employee_out(request, e: Employee, db: Session):
+    user = db.get(User, e.user_id) if e.user_id else None
+    return {
+        'id': e.id, 'name': e.name, 'role': e.role, 'depts': e.depts or [], 'reqtype': e.reqtype or [],
+        'branch': e.branch, 'phone': e.phone, 'username': user.username if user else None,
+        'national_id': e.national_id, 'father_name': e.father_name, 'birth_date': e.birth_date,
+        'education_level': e.education_level, 'address': e.address,
+        'photo': media_url(request, e.photo), 'resume': media_url(request, e.resume),
+        'iban': e.iban, 'iban_bank': bank_of(e.iban),
+    }
+
+
 _BASIC_TEACHER_FIELDS = ('id', 'name', 'role', 'depts', 'reqtype', 'branch')
 
 
@@ -254,18 +236,6 @@ def _teacher_view(request, p, e: Employee, db: Session):
     if not (can(p, 'hr.teachers.info') or can(p, 'hr.teachers.edit')):
         return {k: data[k] for k in _BASIC_TEACHER_FIELDS + ('phone',)}
     return data
-
-
-def employee_out(request, e: Employee, db: Session):
-    user = db.get(User, e.user_id) if e.user_id else None
-    return {
-        'id': e.id, 'name': e.name, 'role': e.role, 'depts': e.depts or [], 'reqtype': e.reqtype or [],
-        'branch': e.branch, 'phone': e.phone, 'username': user.username if user else None,
-        'national_id': e.national_id, 'father_name': e.father_name, 'birth_date': e.birth_date,
-        'education_level': e.education_level, 'address': e.address,
-        'photo': media_url(request, e.photo), 'resume': media_url(request, e.resume),
-        'iban': e.iban, 'iban_bank': bank_of(e.iban),
-    }
 
 
 def _teacher_audit(request):
@@ -407,11 +377,14 @@ def _is_other_manager(p: Principal, e: Employee):
     return e.role == ROLE_MANAGER and e.user_id is not None and e.user_id != p.id
 
 
-def staff_out(p: Principal, e: Employee):
+def staff_out(p: Principal, e: Employee, db=None):
+    user = db.get(User, e.user_id) if db is not None and e.user_id else None
     can_manage = _is_self(p, e) or not _is_other_manager(p, e)
     can_delete = not _is_self(p, e) and not _is_other_manager(p, e)
     return {'id': e.id, 'name': e.name, 'role': e.role, 'branch': e.branch, 'phone': e.phone,
-            'has_login': e.user_id is not None, 'can_manage': can_manage, 'can_delete': can_delete}
+            'has_login': e.user_id is not None, 'can_manage': can_manage, 'can_delete': False,
+            'is_active': True if user is None else bool(user.is_active),
+            'can_toggle': can_delete and e.user_id is not None}
 
 
 def _staff_audit(request):
@@ -453,6 +426,8 @@ def _validate_staff(db, body, instance=None, partial=False):
     v.char('phone', max_length=20, check=clean_mobile)
     v.char('username', required=False, allow_blank=True)
     v.char('password', required=False, allow_blank=True)
+    if 'is_active' in body and not isinstance(body.get('is_active'), bool):
+        raise ApiError({'is_active': ['مقدار فعال/غیرفعال نامعتبر است.']}, 400)
     out = v.finish()
     # «مدیر کل» شعبه ندارد؛ «مسئول آموزش» حتماً شعبه‌ی معتبر دارد
     role = out.get('role', instance.role if instance else None)
@@ -470,7 +445,7 @@ def staff_list(search: str = '', db: Session = Depends(get_db), p: Principal = D
     rows = list(db.scalars(select(Employee).where(Employee.role.in_(STAFF_ROLES)).order_by(Employee.id)))
     if search:
         rows = [r for r in rows if search.lower() in (r.name or '').lower()]
-    return [staff_out(p, e) for e in rows]
+    return [staff_out(p, e, db) for e in rows]
 
 
 @router.get('/staff/{pk}/access/')
@@ -487,9 +462,12 @@ def _access_target(db, pk):
 
 def _access_response(emp):
     closed = stored_denied(emp.denied_sections)
+    granted = stored_grants(emp.denied_sections)
 
     def node(n):
-        return {'key': n['key'], 'label': n['label'], 'enabled': n['key'] not in closed,
+        k = n['key']
+        on = (k in granted) if k in GRANT_KEYS else (k not in closed)
+        return {'key': k, 'label': n['label'], 'enabled': on, 'default_closed': k in GRANT_KEYS,
                 'children': [node(c) for c in n['children']]}
 
     return {'id': emp.id, 'name': emp.name, 'tree': [node(n) for n in TREE]}
@@ -506,16 +484,24 @@ def staff_access_post(pk: str, request: Request, body: Body = Depends(read_body)
     if unknown:
         raise detail_error(f'دسترسی نامعتبر: {unknown[0]}')
     old_closed = stored_denied(emp.denied_sections)
-    new_closed = set(old_closed)
+    old_granted = stored_grants(emp.denied_sections)
+    new_closed, new_granted = set(old_closed), set(old_granted)
     for key, enabled in wanted.items():
         if not isinstance(enabled, bool):
             raise detail_error('مقدار هر دسترسی باید «باز» (true) یا «بسته» (false) باشد.')
-        (new_closed.discard if enabled else new_closed.add)(key)
-    emp.denied_sections = [k for k in ALL_KEYS if k in new_closed]
+        if key in GRANT_KEYS:
+            (new_granted.add if enabled else new_granted.discard)(key)
+        else:
+            (new_closed.discard if enabled else new_closed.add)(key)
+    emp.denied_sections = pack(new_closed, new_granted)
     db.commit()
+
+    def _state(k, closed, granted):
+        return 'بسته' if ((k not in granted) if k in GRANT_KEYS else (k in closed)) else 'باز'
+
     changes = [
-        {'field': PATHS[k], 'old': 'بسته' if k in old_closed else 'باز', 'new': 'بسته' if k in new_closed else 'باز'}
-        for k in ALL_KEYS if (k in old_closed) != (k in new_closed)
+        {'field': PATHS[k], 'old': _state(k, old_closed, old_granted), 'new': _state(k, new_closed, new_granted)}
+        for k in ALL_KEYS if _state(k, old_closed, old_granted) != _state(k, new_closed, new_granted)
     ]
     if changes:
         audit_mod.record(
@@ -548,7 +534,7 @@ def staff_create(request: Request, body: Body = Depends(read_body), db: Session 
     db.commit()
     _staff_audit(request).create(emp, 'staff_create', 'ساخت حساب مدیر/مسئول آموزش',
                                  extra_changes=password_change_changes(True))
-    return JSONResponse(staff_out(p, emp), status_code=201)
+    return JSONResponse(staff_out(p, emp, db), status_code=201)
 
 
 def _staff_update(request, pk, body, db, p, partial):
@@ -558,6 +544,7 @@ def _staff_update(request, pk, body, db, p, partial):
     data = _validate_staff(db, body, instance=emp, partial=partial)
     username = (data.pop('username', '') or '').strip()
     password = data.pop('password', '') or ''
+    new_active = body.get('is_active') if isinstance(body.get('is_active'), bool) else None
 
     if _is_other_manager(p, emp):
         raise forbidden('مدیران آموزش نمی‌توانند اطلاعات یا مجوزهای یکدیگر را تغییر دهند.')
@@ -570,6 +557,12 @@ def _staff_update(request, pk, body, db, p, partial):
         _ensure_password_strength(password)
 
     user = db.get(User, emp.user_id) if emp.user_id else None
+    if new_active is not None and user is not None and user.is_active != new_active:
+        if not new_active and (emp.user_id == p.id):
+            raise detail_error('نمی‌توانید حساب کاربری خودتان را غیرفعال کنید.')
+        if not new_active and emp.role == ROLE_MANAGER and _manager_count(db) <= 1:
+            raise detail_error('آخرین مدیر کل را نمی‌شود غیرفعال کرد.')
+        user.is_active = new_active
     if user is not None:
         if username and username != user.username:
             _ensure_username_format(username)
@@ -586,7 +579,7 @@ def _staff_update(request, pk, body, db, p, partial):
     db.commit()
     extra = password_change_changes(False) if body.get('password') else []
     audit.update(db, emp, 'staff_update', 'ویرایش اطلاعات مدیر/مسئول آموزش', extra_changes=extra)
-    return staff_out(p, emp)
+    return staff_out(p, emp, db)
 
 
 @router.put('/staff/{pk}/')
@@ -603,23 +596,8 @@ def staff_patch(pk: str, request: Request, body: Body = Depends(read_body), db: 
 
 @router.delete('/staff/{pk}/')
 def staff_delete(pk: str, request: Request, db: Session = Depends(get_db), p: Principal = Depends(require_manager)):
-    emp = _staff_or_404(db, pk)
-    audit = _staff_audit(request)
-    audit.before(emp)
-    if _is_other_manager(p, emp):
-        raise forbidden('مدیران آموزش نمی‌توانند یکدیگر را حذف کنند.')
-    if emp.user_id is not None and emp.user_id == p.id:
-        raise detail_error('نمی‌توانید حساب کاربری خودتان را حذف کنید.')
-    if emp.role == ROLE_MANAGER and emp.user_id is not None and _manager_count(db) <= 1:
-        raise detail_error('آخرین مدیر کل قابل حذف نیست.')
-    user = db.get(User, emp.user_id) if emp.user_id else None
-    db.delete(emp)
-    db.flush()
-    if user is not None:
-        db.delete(user)
-    db.commit()
-    audit.delete('staff_delete', 'حذف مدیر/مسئول آموزش')
-    return _no_content()
+    raise detail_error('متصدی حذف نمی‌شود؛ به‌جای آن حساب را غیرفعال کنید.')
+
 
 
 # ---------------------------------------------------------------------------

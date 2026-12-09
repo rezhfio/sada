@@ -19,8 +19,9 @@ from .common import forbidden
 from .permissions import ROLE_OFFICER, staff_role
 
 
-def _n(key, label, *children):
-    return {'key': key, 'label': label, 'children': list(children)}
+def _n(key, label, *children, grant=False):
+    """grant=True: دسترسی «پیش‌فرض بسته» (مدیر کل باید صریحاً بدهد)؛ بقیه پیش‌فرض باز."""
+    return {'key': key, 'label': label, 'children': list(children), 'grant': grant}
 
 
 TREE = [
@@ -40,8 +41,8 @@ TREE = [
                 _n('edu.classes.edit.capacity', 'تغییر ظرفیت'),
                 _n('edu.classes.edit.schedule', 'تغییر روز و ساعت'),
                 _n('edu.classes.edit.gender', 'تغییر جنسیت کلاس')),
-             _n('edu.classes.delete', 'حذف کلاس'),
-             _n('edu.classes.publish', 'روشن/خاموش‌کردن نمایش عمومی'),
+             _n('edu.classes.delete', 'حذف کلاس (فقط کلاس بدون دانش‌پژوه)'),
+             _n('edu.classes.publish', 'فعال/غیرفعال‌کردن کلاس'),
              _n('edu.classes.prereq', 'تعیین پیش‌نیاز'),
              _n('edu.classes.age', 'تعیین رده‌ی سنی'),
              _n('edu.classes.exam', 'فعال/غیرفعال‌کردن آزمون آنلاین'),
@@ -49,7 +50,7 @@ TREE = [
              _n('edu.classes.virtual', 'ثبت کلاس مجازی'),
              _n('edu.classes.national', 'برگزاری ملی (همه‌ی استان‌ها)'),
              _n('edu.classes.seminar', 'درج سمینار و کارگاه'),
-             _n('edu.classes.seminar_delete', 'حذف سمینار و کارگاه'),
+             _n('edu.classes.seminar_delete', 'حذف سمینار و کارگاه (فقط بدون دانش‌پژوه)'),
              _n('edu.classes.students', 'دانش‌پژوهان کلاس (مشاهده)',
                 _n('edu.classes.students.add', 'درج دانش‌پژوه در کلاس'),
                 _n('edu.classes.students.remove', 'حذف دانش‌پژوه از کلاس')),
@@ -96,19 +97,20 @@ TREE = [
     _n('fb', 'انتقادات و پیشنهادات',
        _n('fb.review', 'بررسی و پاسخ',
           _n('fb.review.complaints', 'انتقادات (مشاهده)',
-             _n('fb.review.complaints.reply', 'پاسخ به انتقاد'),
-             _n('fb.review.complaints.delete', 'حذف انتقاد')),
+             _n('fb.review.complaints.reply', 'پاسخ به انتقاد')),
           _n('fb.review.suggestions', 'پیشنهادات (مشاهده)',
-             _n('fb.review.suggestions.reply', 'پاسخ به پیشنهاد'),
-             _n('fb.review.suggestions.delete', 'حذف پیشنهاد'))),
+             _n('fb.review.suggestions.reply', 'پاسخ به پیشنهاد'))),
+       _n('fb.template', 'ویرایش قالب مشترک نظرسنجی کلاسی (برای همه‌ی شعبه‌ها)', grant=True),
+       _n('fb.general', 'نظرسنجی کلی', 
+          _n('fb.general.edit', 'ساخت، ویرایش و حذف نظرسنجی کلی (برای همه‌ی شعبه‌ها)'),
+          _n('fb.general.results', 'مشاهده‌ی نتایج (فقط شعبه‌ی خودش)'), grant=True),
        _n('fb.survey', 'نظرسنجی کلاسی',
           _n('fb.survey.customize', 'شخصی‌سازی و بازگشت به قالب کلی'),
           _n('fb.survey.add', 'افزودن سؤال به نظرسنجی کلاس'),
           _n('fb.survey.edit', 'ویرایش و ترتیب سؤال‌ها'),
           _n('fb.survey.delete', 'حذف سؤال'))),
     _n('support', 'پشتیبانی',
-       _n('support.reply', 'پاسخ به درخواست'),
-       _n('support.delete', 'حذف درخواست')),
+       _n('support.reply', 'پاسخ به درخواست')),
     _n('notices', 'اعلانات دانش‌پژوهان',
        _n('notices.all', 'ارسال به همه‌ی دانش‌پژوهان شعبه'),
        _n('notices.class', 'ارسال به یک کلاس (در اعلانات و لیست کلاس‌ها)'),
@@ -125,10 +127,20 @@ TREE = [
           _n('finance.calc.notes', 'ثبت توضیحات')),
        _n('finance.print', 'چاپ / ذخیره‌ی PDF'),
        _n('finance.excel', 'خروجی اکسل')),
+    _n('reports', 'گزارشات و آمار',
+       _n('reports.analytics', 'آمار و تحلیل (فقط شعبه‌ی خودش)'),
+       _n('reports.general', 'گزارش کلی (فقط شعبه‌ی خودش)'), grant=True),
+    _n('slideshow', 'اسلایدشو صفحه‌ی اصلی سایت',
+       _n('slideshow.slides', 'اسلایدها (افزودن، ویرایش، حذف، ترتیب)'),
+       _n('slideshow.settings', 'تنظیمات نمایش اسلایدشو'), grant=True),
+    _n('rules', 'ویرایش قوانین و مقررات سایت', grant=True),
+    _n('logs', 'لاگ (فقط رویدادهای شعبه‌ی خودش)',
+       _n('logs.export', 'خروجی اکسل (CSV) لاگ'), grant=True),
     _n('account', 'حساب کاربری خود',
        _n('account.edit', 'ویرایش مشخصات، نام کاربری و رمز عبور')),
 ]
 
+GRANT_KEYS = set()  # کلیدهای «پیش‌فرض بسته»
 ALL_KEYS = []       # به ترتیب درخت
 LABELS = {}         # کلید ← برچسب
 PATHS = {}          # کلید ← مسیر خوانا («آموزش ← ... ← درج کلاس»)
@@ -139,6 +151,8 @@ def _index(nodes, chain, labels):
     for node in nodes:
         key = node['key']
         ALL_KEYS.append(key)
+        if node['grant']:
+            GRANT_KEYS.add(key)
         LABELS[key] = node['label']
         CHAIN[key] = chain + [key]
         PATHS[key] = ' ← '.join(labels + [node['label']])
@@ -168,19 +182,32 @@ def stored_denied(values):
     return out
 
 
+def stored_grants(values):
+    """دسترسی‌های «پیش‌فرض بسته» که مدیر کل صریحاً داده (در همان لیست با پیشوند + ذخیره می‌شوند)."""
+    return {v[1:] for v in values or [] if isinstance(v, str) and v.startswith('+') and v[1:] in GRANT_KEYS}
+
+
+def pack(closed, grants):
+    """ساخت مقدار ذخیره‌شده در Employee.denied_sections."""
+    return [k for k in ALL_KEYS if k in closed] + ['+' + k for k in ALL_KEYS if k in grants]
+
+
 def denied_permissions(p: Principal | None):
     """همه‌ی دسترسی‌های عملاً بسته (خودشان یا بالادستشان) برای «مسئول آموزش»؛ برای بقیه لیست خالی."""
     if staff_role(p) != ROLE_OFFICER:
         return []
-    closed = stored_denied(p.employee.denied_sections)
-    return [k for k in ALL_KEYS if closed.intersection(CHAIN[k])]
+    return [k for k in ALL_KEYS if not can(p, k)]
 
 
 def can(p: Principal | None, key: str) -> bool:
     """آیا این کاربر این دسترسی را دارد؟ فقط «مسئول آموزش» می‌تواند محدود باشد."""
     if staff_role(p) != ROLE_OFFICER:
         return True
-    return not stored_denied(p.employee.denied_sections).intersection(CHAIN[key])
+    raw = p.employee.denied_sections
+    if stored_denied(raw).intersection(CHAIN[key]):
+        return False
+    need = GRANT_KEYS.intersection(CHAIN[key])
+    return not need or need <= stored_grants(raw)
 
 
 def denied_message(key):
@@ -275,6 +302,35 @@ _RULES = [
     # انتقادات/پیشنهادات/پشتیبانی بر اساس «نوع» مورد داخل مسیر بررسی می‌شوند (routers/feedback.py)
 ]
 RULES = [(re.compile(pattern), methods, keys) for pattern, methods, keys in _RULES]
+
+# بخش‌هایی که پیش‌تر فقط مدیر کل داشت و حالا اگر مدیر کل بدهد برای مسئول باز می‌شود
+# (مسیرها با require_manager / read_open_write_manager محافظت می‌شوند؛ آن‌ها همین جدول را می‌پرسند)
+_FS = r'^/api/feedback/'
+_ANY = ('GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE')
+_WRITE = ('POST', 'PUT', 'PATCH', 'DELETE')
+_GRANT_RULES = [
+    (_CM + r'analytics/$', _GET, 'reports.analytics'),
+    (_CM + r'general-report/$', _GET + _POST, 'reports.general'),
+    (_CM + r'slideshow/settings/$', _ANY, 'slideshow.settings'),
+    (_CM + r'slides/', _ANY, 'slideshow.slides'),
+    (_CM + r'rules/$', _WRITE, 'rules'),
+    (r'^/api/logs/export/$', _GET, 'logs.export'),
+    (r'^/api/logs/$', _GET, 'logs'),
+    (_FS + r'class-survey/(questions/.*)?$', _WRITE, 'fb.template'),
+    (_FS + r'general-surveys/(\d+/)?$', _WRITE, 'fb.general.edit'),
+    (_FS + r'general-surveys/\d+/results/$', _GET, 'fb.general.results'),
+]
+GRANT_RULES = [(re.compile(pattern), methods, key) for pattern, methods, key in _GRANT_RULES]
+
+
+def officer_granted(p: Principal | None, path: str, method: str) -> bool:
+    """آیا مسئول آموزش برای این مسیرِ ویژه‌ی مدیر کل مجوز صریح دارد؟"""
+    if staff_role(p) != ROLE_OFFICER:
+        return False
+    for pattern, methods, key in GRANT_RULES:
+        if pattern.match(path) and method in methods:
+            return can(p, key)
+    return False
 
 
 def blocked_message(p: Principal | None, path: str, method: str):

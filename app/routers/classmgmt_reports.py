@@ -22,7 +22,7 @@ from ..models import (
     AcademicTerm, AttendanceMark, Branch, Class, Department, Employee, Enrollment, Feedback, Lesson, Member,
     MemberBan, PreRegistration, Seminar, SeminarEnrollment, TeacherApplicant, User,
 )
-from ..permissions import canonical_branch_name, require_manager, same_branch
+from ..permissions import canonical_branch_name, officer_branch_name, require_manager, same_branch
 from ..utils import gregorian_to_jalali, jalali_to_gregorian
 from .calendar import term_code
 from .classmgmt_classes import _not_allowed
@@ -150,6 +150,9 @@ def _attendance_stats(db: Session, enrs):
 @router.get('/analytics/')
 def analytics(request: Request, db: Session = Depends(get_db), p: Principal = Depends(require_manager)):
     raw_branch = (request.query_params.get('branch') or '').strip()
+    own = officer_branch_name(db, p)          # مسئول آموزش فقط آمار شعبه‌ی خودش را می‌بیند
+    if own:
+        raw_branch = own
     national = raw_branch in ('', 'national', 'ملی')
     branch = ''
     if not national:
@@ -367,9 +370,10 @@ def _as_list(v):
 @router.get('/general-report/')
 def general_report_options(db: Session = Depends(get_db), p: Principal = Depends(require_manager)):
     terms = sorted(db.scalars(select(AcademicTerm)), key=lambda t: (-t.year, t.order, t.id))
+    own = officer_branch_name(db, p)
     return {
         'terms': [{'id': t.id, 'year': t.year, 'code': term_code(t), 'label': f'دوره {term_code(t)} سال {t.year}'} for t in terms],
-        'branches': sorted(db.scalars(select(Branch.name))),
+        'branches': [own] if own else sorted(db.scalars(select(Branch.name))),
         'departments': sorted(set(db.scalars(select(Department.name)))),
     }
 
@@ -379,6 +383,9 @@ def general_report_run(body: Body = Depends(read_body), db: Session = Depends(ge
                        p: Principal = Depends(require_manager)):
     term_ids = [int(x) for x in _as_list(body.get('terms')) if str(x).isdigit() and int(x) <= 2147483647]
     branches = [b for b in _as_list(body.get('branches')) if b]
+    own = officer_branch_name(db, p)
+    if own:
+        branches = [own]
     depts = set(_as_list(body.get('departments')))
     types = set(_as_list(body.get('types')))
     gender = body.get('gender') or 'both'

@@ -992,7 +992,7 @@ def g_submit(pk: str, request: Request, body: Body = Depends(read_body), db: Ses
 def g_results(pk: str, branch: str = '', db: Session = Depends(get_db), p: Principal = Depends(require_manager)):
     survey = _visible_general(db, p, pk)
     conds = [GeneralSurveyResponse.survey_id == survey.id]
-    wanted = (branch or '').strip()
+    wanted = (officer_branch_name(db, p) or branch or '').strip()
     if wanted:
         conds.append(GeneralSurveyResponse.branch == (canonical_branch_name(db, wanted) or wanted))
     responses = list(db.scalars(select(GeneralSurveyResponse).where(*conds).order_by(

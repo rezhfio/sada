@@ -210,18 +210,6 @@ def feedback_detail(pk: str, db: Session = Depends(get_db), p: Principal = Depen
     return feedback_out(db, item)
 
 
-@router.delete('/{pk}/')
-def feedback_delete(pk: str, request: Request, db: Session = Depends(get_db), p: Principal = Depends(require_staff)):
-    item = _get_or_404(db, p, pk)
-    _require_kind(p, item, 'delete')
-    label, branch, target_id = _label(item), item.branch or '', str(item.id)
-    db.delete(item)
-    db.commit()
-    audit_mod.record(request, 'feedback', 'feedback_delete', f'حذف انتقاد/پیشنهاد: {label}',
-                     target_type='انتقاد/پیشنهاد', target_id=target_id, target_label=label, branch=branch, changes=[])
-    return Response(status_code=204)
-
-
 @router.post('/{pk}/reply/')
 def feedback_reply(pk: str, request: Request, body: Body = Depends(read_body), db: Session = Depends(get_db),
                    p: Principal = Depends(require_staff)):
@@ -251,6 +239,7 @@ def feedback_reply(pk: str, request: Request, body: Body = Depends(read_body), d
 @router.patch('/')
 @router.delete('/')
 @router.put('/{pk}/')
+@router.delete('/{pk}/')
 @router.patch('/{pk}/')
 @router.post('/{pk}/')
 @router.get('/{pk}/reply/')

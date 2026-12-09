@@ -97,11 +97,17 @@ def require_staff(p: Principal | None = Depends(current_principal)) -> Principal
     return p
 
 
-def require_manager(p: Principal | None = Depends(current_principal)) -> Principal:
-    """فقط مدیر کل."""
+def _officer_granted(request: Request, p: Principal | None) -> bool:
+    """مسئولِ آموزش که مدیر کل این بخش را صریحاً به او داده است (sections.GRANT_RULES)."""
+    from .sections import officer_granted
+    return officer_granted(p, request.url.path, request.method)
+
+
+def require_manager(request: Request, p: Principal | None = Depends(current_principal)) -> Principal:
+    """فقط مدیر کل (یا مسئولی که مدیر کل همین بخش را به او داده)."""
     if p is None:
         raise HTTPException(403, NOT_AUTH)
-    if staff_role(p) != ROLE_MANAGER:
+    if staff_role(p) != ROLE_MANAGER and not _officer_granted(request, p):
         raise HTTPException(403, FORBIDDEN)
     return p
 
@@ -113,7 +119,7 @@ def _write_guard(request: Request, p: Principal | None, manager_only: bool):
     if p is None:
         raise HTTPException(403, NOT_AUTH)
     role = staff_role(p)
-    if role is None or (manager_only and role != ROLE_MANAGER):
+    if role is None or (manager_only and role != ROLE_MANAGER and not _officer_granted(request, p)):
         raise HTTPException(403, FORBIDDEN)
     return p
 
