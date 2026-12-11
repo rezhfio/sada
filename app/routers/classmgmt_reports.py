@@ -147,6 +147,36 @@ def _attendance_stats(db: Session, enrs):
     return out
 
 
+def branch_enrollment_series(db: Session, branch: str):
+    """
+    روند ثبت‌نام در دوره‌ها برای «یک شعبه» (نمودار بالای داشبورد مسئول آموزش).
+    همان بازه‌ی دوره‌ها و همان قاعده‌ی شمارش نمودار بخش گزارشات (analytics) است، ولی بدون نیاز به
+    مجوز «reports.analytics»؛ چون فقط عدد ثبت‌نام‌های شعبه‌ی خودِ مسئول را برمی‌گرداند.
+    خروجی: {'current_term_id': ..., 'series': [{term_id, label, short, year, enrollments}]}
+    """
+    terms = sorted(db.scalars(select(AcademicTerm)), key=lambda t: (t.year, t.order, t.id))
+    real_now = _current_term(terms)
+    ci = terms.index(real_now) if real_now in terms else len(terms) - 1
+    window = terms[max(0, ci - 6): ci + 2]
+    multi_year = len({t.year for t in terms}) > 1
+
+    cb = branch_values(db, Class, branch)
+    lb = branch_values(db, Lesson, branch)
+    scope = or_(Class.branch.in_(cb), and_(Enrollment.class_obj_id.is_(None), Lesson.branch.in_(lb)))
+
+    series = []
+    for t in window:
+        n = db.scalar(
+            select(func.count(Enrollment.id)).select_from(Enrollment)
+            .outerjoin(Class, Class.id == Enrollment.class_obj_id)
+            .outerjoin(Lesson, Lesson.id == Enrollment.lesson_id)
+            .where(scope, Class.term_id == t.id)
+        ) or 0
+        series.append({'term_id': t.id, 'label': _term_label(t), 'year': t.year, 'enrollments': n,
+                       'short': (f'{t.year % 100:02d}/{t.order:02d}' if multi_year else f'{t.order:02d}')})
+    return {'current_term_id': real_now.id if real_now else None, 'series': series}
+
+
 @router.get('/analytics/')
 def analytics(request: Request, db: Session = Depends(get_db), p: Principal = Depends(require_manager)):
     raw_branch = (request.query_params.get('branch') or '').strip()

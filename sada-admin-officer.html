@@ -1223,7 +1223,7 @@
   /* پنل مسئول آموزش: شعبه ثابت است و تنظیمات سراسری فقط در اختیار مدیر کل است */
   #deptBranchModalOverlay,
   [id^="btnChange"][id$="Branch"], [id^="btnPick"][id$="Branch"], #feeChangeBranch,
-  #attBranchField, #dashStats,
+  #attBranchField,
   #btnEditCalendar, #btnAddCalendarYear, #btnDeleteCalendarYear { display:none !important; }
 </style>
 </head>
@@ -1749,7 +1749,7 @@
     <!-- ============ DASHBOARD ============ -->
     <section id="view-dashboard" class="view active">
 
-      <!-- آمار: ورود موفق ۷ روز اخیر + نمودار خط شکسته‌ی ورود روزانه (ملی) -->
+      <!-- آمار: ورود موفق ۷ روز اخیر + نمودار روند ثبت‌نام (فقط شعبه‌ی خودِ مسئول) -->
       <div class="dash-stats" id="dashStats">
         <div class="dash-stat-card">
           <h4>ورودهای موفق به سایت</h4>
@@ -1763,8 +1763,8 @@
           </div>
         </div>
         <div class="dash-stat-card">
-          <h4>روند ثبت‌نام در کلاس‌ها (ملی)</h4>
-          <div style="font-size:12.5px;color:#7a8a8c;margin:-6px 0 6px;">تعداد ثبت‌نام‌ها در هر دوره، در همه‌ی شعب</div>
+          <h4>روند ثبت‌نام در کلاس‌های شعبه</h4>
+          <div style="font-size:12.5px;color:#7a8a8c;margin:-6px 0 6px;">تعداد ثبت‌نام‌ها در هر دوره، در شعبه‌ی <b id="dashBranchName">—</b></div>
           <div class="an-chart" id="dashLoginsChart"></div>
         </div>
       </div>
@@ -12428,24 +12428,27 @@
         document.getElementById('dashLoginsToday').textContent = '—';
         document.getElementById('dashLogins7d').textContent = '—';
       });
-    // نمودار خط شکسته‌ی «روند ثبت‌نام در کلاس‌ها»؛ دقیقاً همان نمودار بخش گزارشات، در حالت ملی (همه‌ی شعب)
-    fetch(`${API_BASE_URL}/classmgmt/analytics/?branch=`, { credentials: 'include' })
+    // نمودار خط شکسته‌ی «روند ثبت‌نام در کلاس‌ها» برای شعبه‌ی خودِ مسئول (سرور فقط همان شعبه را می‌فرستد)
+    fetch(`${API_BASE_URL}/classmgmt/dashboard-stats/`, { credentials: 'include' })
       .then(r => r.ok ? r.json() : Promise.reject())
       .then(d => {
         const el = document.getElementById('dashLoginsChart');
-        if(!d.series.length || d.series.every(x => x.enrollments === 0)){
+        const series = d.series || [];
+        document.getElementById('dashBranchName').textContent = d.branch || '—';
+        if(!series.length || series.every(x => x.enrollments === 0)){
           el.innerHTML = '<div class="an-empty">هنوز ثبت‌نامی برای نمایش روند ثبت نشده است.</div>';
           return;
         }
-        const curIdx = d.series.findIndex(x => d.term && x.term_id === d.term.id);
+        const curIdx = series.findIndex(x => x.term_id === d.current_term_id);
         const prevIdx = curIdx > 0 ? curIdx - 1 : -1;
-        anLineChart(el, d.series.map(x => x.short), [{ name: 'ثبت‌نام', color: '#2a78d6', values: d.series.map(x => x.enrollments) }],
-          { hi: curIdx, labelIdx: [curIdx, prevIdx].filter(i => i >= 0), aria: 'روند ثبت‌نام در دوره‌ها' });
+        anLineChart(el, series.map(x => x.short), [{ name: 'ثبت‌نام', color: '#2a78d6', values: series.map(x => x.enrollments) }],
+          { hi: curIdx, labelIdx: [curIdx, prevIdx].filter(i => i >= 0), aria: 'روند ثبت‌نام در دوره‌های شعبه' });
       })
       .catch(() => {
         document.getElementById('dashLoginsChart').innerHTML = '<div class="dash-stat-error">دریافت نمودار ممکن نشد</div>';
       });
   }
+  loadDashboardStats();
   checkCalendarLock();
   document.getElementById('calLockGo').addEventListener('click', () => { document.getElementById('calLockOverlay').classList.remove('open'); goToViewCore('calendar'); });
 

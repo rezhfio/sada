@@ -999,7 +999,8 @@ JALALI_MONTHS = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', '
 
 
 @router.get('/dashboard-stats/')
-def dashboard_stats(db: Session = Depends(get_db), p: Principal = Depends(require_manager)):
+def dashboard_stats(db: Session = Depends(get_db), p: Principal = Depends(require_staff)):
+    """مدیر کل: آمار ورود + شمار اعضا (ملی). مسئول آموزش: همان آمار ورود + نمودار ثبت‌نام «شعبه‌ی خودش»."""
     from ..common import TEHRAN
     logins = [AuditLog.category == 'auth', AuditLog.action == 'login_success', AuditLog.status == 'success']
     now_local = datetime.datetime.now(TEHRAN)
@@ -1020,17 +1021,27 @@ def dashboard_stats(db: Session = Depends(get_db), p: Principal = Depends(requir
     for d in days:
         jy, jm, jd = gregorian_to_jalali(d.year, d.month, d.day)
         daily.append({'label': f'{jd} {JALALI_MONTHS[jm - 1]}', 'count': counts[d]})
-    total_members = db.scalar(select(func.count(Member.id))) or 0
-    enrolled = db.scalar(select(func.count(func.distinct(Enrollment.member_id)))) or 0
-    return {
+    out = {
         'logins_daily': daily,
         'logins_total': db.scalar(select(func.count(AuditLog.id)).where(*logins)) or 0,
         'logins_today': db.scalar(select(func.count(AuditLog.id)).where(*logins, AuditLog.created_at >= start_today)) or 0,
         'logins_7d': sum(counts.values()),
+    }
+    own = officer_branch_name(db, p)
+    if own:
+        # مسئول آموزش: نمودار فقط برای شعبه‌ی خودش؛ شمار اعضای کل کشور را نمی‌بیند
+        from .classmgmt_reports import branch_enrollment_series
+        out['branch'] = own
+        out.update(branch_enrollment_series(db, own))
+        return out
+    total_members = db.scalar(select(func.count(Member.id))) or 0
+    enrolled = db.scalar(select(func.count(func.distinct(Enrollment.member_id)))) or 0
+    out.update({
         'members_total': total_members,
         'members_enrolled': enrolled,
         'members_not_enrolled': max(total_members - enrolled, 0),
-    }
+    })
+    return out
 
 
 @router.post('/dashboard-stats/')
