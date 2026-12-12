@@ -22,7 +22,10 @@ from ..models import (
     AcademicTerm, AttendanceMark, Branch, Class, Department, Employee, Enrollment, Feedback, Lesson, Member,
     MemberBan, PreRegistration, Seminar, SeminarEnrollment, TeacherApplicant, User,
 )
-from ..permissions import canonical_branch_name, officer_branch_name, require_manager, same_branch
+from ..permissions import (
+    branch_allowed, canonical_branch_name, officer_branch_name, officer_choose_branch, officer_scope, require_manager,
+    same_branch,
+)
 from ..utils import gregorian_to_jalali, jalali_to_gregorian
 from .calendar import term_code
 from .classmgmt_classes import _not_allowed
@@ -180,7 +183,7 @@ def branch_enrollment_series(db: Session, branch: str):
 @router.get('/analytics/')
 def analytics(request: Request, db: Session = Depends(get_db), p: Principal = Depends(require_manager)):
     raw_branch = (request.query_params.get('branch') or '').strip()
-    own = officer_branch_name(db, p)          # مسئول آموزش فقط آمار شعبه‌ی خودش را می‌بیند
+    own = officer_choose_branch(db, p, raw_branch)     # مسئول آموزش فقط آمار شعب مجاز خودش را می‌بیند
     if own:
         raw_branch = own
     national = raw_branch in ('', 'national', 'ملی')
@@ -400,10 +403,10 @@ def _as_list(v):
 @router.get('/general-report/')
 def general_report_options(db: Session = Depends(get_db), p: Principal = Depends(require_manager)):
     terms = sorted(db.scalars(select(AcademicTerm)), key=lambda t: (-t.year, t.order, t.id))
-    own = officer_branch_name(db, p)
+    scope = officer_scope(db, p)
     return {
         'terms': [{'id': t.id, 'year': t.year, 'code': term_code(t), 'label': f'دوره {term_code(t)} سال {t.year}'} for t in terms],
-        'branches': [own] if own else sorted(db.scalars(select(Branch.name))),
+        'branches': list(scope) if scope is not None else sorted(db.scalars(select(Branch.name))),
         'departments': sorted(set(db.scalars(select(Department.name)))),
     }
 
@@ -413,9 +416,9 @@ def general_report_run(body: Body = Depends(read_body), db: Session = Depends(ge
                        p: Principal = Depends(require_manager)):
     term_ids = [int(x) for x in _as_list(body.get('terms')) if str(x).isdigit() and int(x) <= 2147483647]
     branches = [b for b in _as_list(body.get('branches')) if b]
-    own = officer_branch_name(db, p)
-    if own:
-        branches = [own]
+    scope = officer_scope(db, p)
+    if scope is not None:
+        branches = [b for b in branches if branch_allowed(scope, b)] or list(scope) or ['__none__']
     depts = set(_as_list(body.get('departments')))
     types = set(_as_list(body.get('types')))
     gender = body.get('gender') or 'both'

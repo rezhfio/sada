@@ -26,6 +26,7 @@ class Principal:
         self.user = user
         self.member = member
         self.employee = employee
+        self.active_branch = None      # شعبه‌ی فعالِ مسئول چندشعبه‌ای (از هدر X-Active-Branch؛ اعتبارسنجی در officer_branch_name)
 
     is_authenticated = True
 

@@ -23,6 +23,7 @@ from ..common import (
     save_upload,
 )
 from ..db import get_db
+from ..permissions import branch_allowed, officer_choose_branch, officer_scope
 from ..models import AcademicTerm, Branch, CalendarDocument, Class, Seminar, TermBranchAccess
 from ..permissions import (
     FORBIDDEN, NOT_AUTH, ROLE_MANAGER, ROLE_OFFICER, officer_branch_name, require_manager, require_staff, staff_role,
@@ -391,7 +392,7 @@ def _term_row(t: AcademicTerm):
 def term_access_available(year: str = '', branch: str = '', db: Session = Depends(get_db),
                           p: Principal = Depends(require_staff)):
     """دوره‌های فعال برای پاپ‌آپ‌های انتخاب دوره؛ مسئول آموزش فقط شعبه‌ی خودش را می‌بیند."""
-    chosen = officer_branch_name(db, p) if staff_role(p) == ROLE_OFFICER else None
+    chosen = officer_choose_branch(db, p, branch) if staff_role(p) == ROLE_OFFICER else None
     if chosen is None:
         chosen = branch.strip() or None
     active = term_access.active_terms_for(db, chosen)

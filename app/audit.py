@@ -56,7 +56,13 @@ def actor_info(p):
     if p is None:
         return '', '', ''
     if p.employee is not None:
-        return p.employee.name, p.employee.role, p.employee.branch or ''
+        branch = p.employee.branch or ''
+        active = getattr(p, 'active_branch', None)
+        if active and p.employee.role == 'مسئول آموزش':
+            # مسئولِ چندشعبه‌ای: رویدادهایی که شعبه‌شان صریح داده نشده به نام «شعبه‌ی فعال» ثبت شوند (فقط اگر مجاز باشد)
+            from .permissions import employee_branches, same_branch
+            branch = next((b for b in employee_branches(p.employee) if same_branch(b, active)), branch)
+        return p.employee.name, p.employee.role, branch
     if p.member is not None:
         name = f'{p.user.first_name} {p.user.last_name}'.strip() or p.user.username
         return name, 'دانش‌پژوه', p.member.branch or ''

@@ -1220,11 +1220,13 @@
 })();
 </script>
 <style>
-  /* پنل مسئول آموزش: شعبه ثابت است و تنظیمات سراسری فقط در اختیار مدیر کل است */
-  #deptBranchModalOverlay,
-  [id^="btnChange"][id$="Branch"], [id^="btnPick"][id$="Branch"], #feeChangeBranch,
-  #attBranchField,
+  /* پنل مسئول آموزش: تنظیمات سراسری فقط در اختیار مدیر کل است */
   #btnEditCalendar, #btnAddCalendarYear, #btnDeleteCalendarYear { display:none !important; }
+  /* مسئولِ تک‌شعبه‌ای: شعبه ثابت است و انتخاب‌گر شعبه نیست؛ مسئولِ چندشعبه‌ای (body.op-multi-branch) مثل مدیر کل انتخاب می‌کند */
+  body:not(.op-multi-branch) #deptBranchModalOverlay,
+  body:not(.op-multi-branch) [id^="btnChange"][id$="Branch"], body:not(.op-multi-branch) [id^="btnPick"][id$="Branch"],
+  body:not(.op-multi-branch) #feeChangeBranch,
+  body:not(.op-multi-branch) #attBranchField { display:none !important; }
 </style>
 </head>
 <body style="visibility:hidden;">
@@ -1388,6 +1390,36 @@
         if(type === 'click' && window.opToast) window.opToast('مدیر کل این دسترسی را برای شما بسته است');
       }, true);
     });
+  })();
+
+  // شعب مجاز مسئول: شعبه‌ی خودش + شعب اضافی‌ای که مدیر کل در «دسترسی‌های خاص» داده است
+  window.opBranchList = function(me){
+    const out = [];
+    [me && me.employee_branch].concat((me && me.employee_branches) || []).forEach(function(n){
+      n = String(n || '').trim();
+      if(n && out.indexOf(n) === -1) out.push(n);
+    });
+    return out;
+  };
+  window.opIsMulti = function(me){ return window.opBranchList(me).length > 1; };
+  // «شعبه‌ی فعال»: آخرین شعبه‌ای که مسئولِ چندشعبه‌ای در پاپ‌آپ انتخاب کرده. با هدر به سرور می‌رسد؛
+  // سرور فقط شعب مجازِ او را می‌پذیرد و هر مقدار دیگری را نادیده می‌گیرد.
+  window.__opActive = '';
+  window.opSetActive = function(name){ window.__opActive = name || ''; };
+  (function(){
+    const nativeFetch = window.fetch;
+    window.fetch = function(input, init){
+      try{
+        const url = typeof input === 'string' ? input : ((input && input.url) || '');
+        if(window.__opActive && url.indexOf('/api/') !== -1){
+          init = Object.assign({}, init);
+          const h = new Headers(init.headers || (input && input.headers) || {});
+          h.set('X-Active-Branch', encodeURIComponent(window.__opActive));
+          init.headers = h;
+        }
+      }catch(e){}
+      return nativeFetch.call(this, input, init);
+    };
   })();
 
   (function guardAdminPanel(){
@@ -6674,10 +6706,10 @@
     // متقاضی جدید فقط برای شعبه‌ی خودِ مسئول ثبت می‌شود
     window.__adminReady.then(function(me){
       const sel = document.getElementById('ap_branch');
-      const own = me.employee_branch.trim();
+      const names = window.opBranchList(me);
       sel.innerHTML = '';
-      sel.add(new Option(own, own));
-      sel.disabled = true;
+      names.forEach(function(n){ sel.add(new Option(n, n)); });
+      sel.disabled = names.length < 2;
     });
   }
 
@@ -6956,9 +6988,9 @@
 
   function fillAnnounceBranchSelect(){
     if(!announceBranchInput) return;
-    const own = (window.__adminProfile && window.__adminProfile.employee_branch) || '';
-    announceBranchInput.innerHTML = `<option value="${annEsc(own)}">${annEsc(own)}</option>`;
-    announceBranchInput.disabled = true;
+    const names = window.opBranchList(window.__adminProfile || {});
+    announceBranchInput.innerHTML = names.map(n => `<option value="${annEsc(n)}">${annEsc(n)}</option>`).join('');
+    announceBranchInput.disabled = names.length < 2;
   }
 
   function openAddAnnounce(){
@@ -6975,6 +7007,7 @@
     editingAnnounceId = id;
     document.getElementById('announceModalTitle').textContent = 'ویرایش اطلاعیه';
     fillAnnounceBranchSelect();
+    if(announceBranchInput && a.branch) announceBranchInput.value = a.branch;
     announceTitleInput.value = a.title;
     announceTextInput.value = a.text;
     announceOverlay.classList.add('open');
@@ -7267,25 +7300,26 @@
     }
   }
 
+  // شعبه‌هایی که این مسئول می‌تواند انتخاب کند (شعب اضافیِ حذف‌شده از فهرست شعب نادیده گرفته می‌شوند)
+  function opAllowedBranchNames(){
+    const mine = window.__opBranchNames || [];
+    const known = (typeof BRANCHES !== 'undefined' ? BRANCHES : []).map(b => b.name);
+    const norm = t => String(t || '').replace(/[\u200c\s]/g, '').replace(/ي/g, 'ی').replace(/ك/g, 'ک');
+    return known.length ? mine.filter(n => known.some(k => norm(k) === norm(n))) : mine.slice();
+  }
+
   function renderDeptBranchPickList(){
     const q = deptBranchSearchInModal.value.trim();
-    const filtered = BRANCHES.filter(b => !q || b.name.includes(q));
-
-    if(filtered.length === 0 && !((branchModalMode === 'analytics' || branchModalMode === 'support') && (!q || 'ملی'.includes(q)))){
+    const names = opAllowedBranchNames().filter(n => !q || n.includes(q));
+    if(names.length === 0){
       deptBranchChecklist.innerHTML = `<div class="no-match">شعبه‌ای یافت نشد</div>`;
       return;
     }
-
-    // گزینه‌ی «ملی» فقط در گزارشات و بالای فهرست (بدون جستجو یا وقتی جستجو با «ملی» می‌خواند)
-    const nationalOpt = ((branchModalMode === 'analytics' || branchModalMode === 'support') && (!q || 'ملی'.includes(q) || 'همه'.includes(q))) ? `
-      <label style="background:#eef6f6;font-weight:700;">
-        <input type="radio" name="deptBranchPick" value="__national__" ${pendingPickedBranch === '__national__' ? 'checked' : ''}>
-        <span>ملی (همه‌ی شعب)</span>
-      </label>` : '';
-    deptBranchChecklist.innerHTML = nationalOpt + filtered.map(b => `
+    // مسئول آموزش گزینه‌ی «ملی» ندارد؛ فقط شعب مجاز خودش
+    deptBranchChecklist.innerHTML = names.map(n => `
       <label>
-        <input type="radio" name="deptBranchPick" value="${b.name}" ${pendingPickedBranch === b.name ? 'checked' : ''}>
-        <span>${b.name}</span>
+        <input type="radio" name="deptBranchPick" value="${annEsc(n)}" ${pendingPickedBranch === n ? 'checked' : ''}>
+        <span>${annEsc(n)}</span>
       </label>
     `).join('');
   }
@@ -7306,8 +7340,25 @@
     deptBranchSearchInModal.value = '';
     // در «گزارشات» عنوان سؤالی است و گزینه‌ی «ملی» هم وجود دارد
     document.getElementById('deptBranchModalTitle').textContent = (branchModalMode === 'analytics' || branchModalMode === 'support') ? 'کدام شعبه هستید؟' : 'انتخاب شعبه';
-    // مسئول آموزش: شعبه از حساب کاربری خوانده می‌شود؛ پاپ‌آپی وجود ندارد
+    // مسئولِ تک‌شعبه‌ای: شعبه از حساب کاربری خوانده می‌شود و پاپ‌آپی نیست؛ مسئولِ چندشعبه‌ای مثل مدیر کل شعبه را انتخاب می‌کند
+    if(window.__opMulti){
+      renderDeptBranchPickList();
+      deptBranchOverlay.classList.add('open');
+    }
   }
+
+  // مسئولِ چندشعبه‌ای: با رفتن به هر بخش، «شعبه‌ی فعال» همان شعبه‌ای می‌شود که در آن بخش انتخاب کرده
+  window.opSyncActive = function(view){
+    if(!window.__opMulti) return;
+    const map = {
+      review: pickedReviewBranch, support: pickedSupportBranch, survey: pickedSurveyBranch, classSurvey: pickedSurveyBranch,
+      departments: pickedDeptBranch, classManagement: pickedClassBranch, lessons: pickedClassBranch, classDetails: pickedClassBranch,
+      classExam: pickedExamBranch, examScores: pickedExamBranch, examQuestionBank: pickedExamBranch, examQuestionRequests: pickedExamBranch,
+      hrTeachers: pickedTeachersBranch, hrTeachersApproved: pickedTeachersBranch, hrTeachersApplicants: pickedTeachersBranch,
+      analytics: pickedAnalyticsBranch, finance: pickedFinanceBranch, logs: pickedLogsClassBranch
+    };
+    if(Object.prototype.hasOwnProperty.call(map, view)) window.opSetActive(map[view] || '');
+  };
   function closeDeptBranchModal(){ deptBranchOverlay.classList.remove('open'); }
   // برای اسکریپت «دسترسی به بخش‌ها» که بیرون از این بلوک است
   window.openDeptBranchModal = openDeptBranchModal; window.goToView = goToView; window.showToast = showToast;
@@ -7324,6 +7375,7 @@
       showToast('لطفاً یک شعبه را انتخاب کنید');
       return;
     }
+    if(window.opSetActive) window.opSetActive(pendingPickedBranch);
     if(branchModalMode === 'classManagement'){
       pickedClassBranch = pendingPickedBranch;
       closeDeptBranchModal();
@@ -8807,8 +8859,8 @@
       }
       // کلاس‌ها: مسئول فقط کلاس‌های شعبه‌ی خودش را در فهرست می‌بیند
       Promise.all([ntApi('/classmgmt/classes/'), NT_IS_OFFICER ? ntApi('/auth/me/').catch(() => null) : Promise.resolve(null)]).then(([classes, me]) => {
-        const own = me && me.employee_branch;
-        const list = (Array.isArray(classes) ? classes : (classes && classes.results) || []).filter(c => !own || c.branch === own);
+        const mine = me ? window.opBranchList(me) : [];
+        const list = (Array.isArray(classes) ? classes : (classes && classes.results) || []).filter(c => !mine.length || mine.includes(c.branch));
         document.getElementById('ntClass').innerHTML = list.map(c => `<option value="${c.id}">${ntEsc(c.name)} — ${ntEsc(c.branch || 'سراسری')}</option>`).join('')
           || '<option value="">کلاسی وجود ندارد</option>';
       }).catch(() => {});
@@ -12428,21 +12480,26 @@
         document.getElementById('dashLoginsToday').textContent = '—';
         document.getElementById('dashLogins7d').textContent = '—';
       });
-    // نمودار خط شکسته‌ی «روند ثبت‌نام در کلاس‌ها» برای شعبه‌ی خودِ مسئول (سرور فقط همان شعبه را می‌فرستد)
+    // نمودار خط شکسته‌ی «روند ثبت‌نام در کلاس‌ها»: برای هر شعبه‌ی مجازِ مسئول یک خط (سرور فقط شعب مجاز را می‌فرستد)
     fetch(`${API_BASE_URL}/classmgmt/dashboard-stats/`, { credentials: 'include' })
       .then(r => r.ok ? r.json() : Promise.reject())
       .then(d => {
         const el = document.getElementById('dashLoginsChart');
-        const series = d.series || [];
-        document.getElementById('dashBranchName').textContent = d.branch || '—';
-        if(!series.length || series.every(x => x.enrollments === 0)){
+        const per = d.branch_series && d.branch_series.length ? d.branch_series : [{ branch: d.branch, series: d.series || [], current_term_id: d.current_term_id }];
+        const COLORS = ['#2a78d6', '#d9822b', '#2f9e6b', '#8a56c9', '#c2415f', '#4b6a77'];
+        document.getElementById('dashBranchName').innerHTML = per.map((x, i) => per.length > 1
+          ? `<span style="display:inline-flex;align-items:center;gap:4px;margin-inline-end:10px;"><i style="width:10px;height:10px;border-radius:50%;background:${COLORS[i % COLORS.length]};display:inline-block;"></i>${anEsc(x.branch || '—')}</span>`
+          : anEsc(x.branch || '—')).join('');
+        const base = per[0].series || [];
+        if(!base.length || per.every(x => (x.series || []).every(s => s.enrollments === 0))){
           el.innerHTML = '<div class="an-empty">هنوز ثبت‌نامی برای نمایش روند ثبت نشده است.</div>';
           return;
         }
-        const curIdx = series.findIndex(x => x.term_id === d.current_term_id);
+        const curIdx = base.findIndex(x => x.term_id === per[0].current_term_id);
         const prevIdx = curIdx > 0 ? curIdx - 1 : -1;
-        anLineChart(el, series.map(x => x.short), [{ name: 'ثبت‌نام', color: '#2a78d6', values: series.map(x => x.enrollments) }],
-          { hi: curIdx, labelIdx: [curIdx, prevIdx].filter(i => i >= 0), aria: 'روند ثبت‌نام در دوره‌های شعبه' });
+        anLineChart(el, base.map(x => x.short),
+          per.map((x, i) => ({ name: x.branch || 'ثبت‌نام', color: COLORS[i % COLORS.length], values: (x.series || []).map(s => s.enrollments) })),
+          { hi: curIdx, labelIdx: per.length > 1 ? [] : [curIdx, prevIdx].filter(i => i >= 0), aria: 'روند ثبت‌نام در دوره‌های شعبه' });
       })
       .catch(() => {
         document.getElementById('dashLoginsChart').innerHTML = '<div class="dash-stat-error">دریافت نمودار ممکن نشد</div>';
@@ -13170,6 +13227,7 @@
     // با تقویم منقضی، فقط صفحه‌ی تقویم آموزشی باز می‌شود
     if(CAL_LOCKED && name !== 'calendar'){ name = 'calendar'; showToast('ابتدا تقویم آموزشی را به‌روز کنید'); }
     currentViewName = name;
+    if(window.opSyncActive) window.opSyncActive(name);
     if(name === 'notices') ntLoad();
     if(name === 'analytics'){ anRenderScopeBar(); if(!pickedAnalyticsBranch) openDeptBranchModal('analytics'); else anLoad(); }
     if(name === 'rules'){ rulesLoad(); rulesSetEditing(false); }
@@ -14434,9 +14492,15 @@
 
   window.__adminReady.then(function(me){
     const own = me.employee_branch.trim();
-    pickedDeptBranch = pickedClassBranch = pickedSurveyBranch = pickedExamBranch = pickedTeachersBranch = own;
-    pickedReviewBranch = pickedSupportBranch = pickedFinanceBranch = pickedLogsClassBranch = pickedAnalyticsBranch = own;
-    if(window.setCiBranch) window.setCiBranch(own);
+    window.__opBranchNames = window.opBranchList(me);
+    window.__opMulti = window.__opBranchNames.length > 1;
+    document.body.classList.toggle('op-multi-branch', window.__opMulti);
+    if(!window.__opMulti){
+      // مسئولِ تک‌شعبه‌ای: همه‌ی بخش‌ها از ابتدا روی شعبه‌ی خودش‌اند
+      pickedDeptBranch = pickedClassBranch = pickedSurveyBranch = pickedExamBranch = pickedTeachersBranch = own;
+      pickedReviewBranch = pickedSupportBranch = pickedFinanceBranch = pickedLogsClassBranch = pickedAnalyticsBranch = own;
+      if(window.setCiBranch) window.setCiBranch(own);
+    }
     [renderClassBranchBar, renderLessonBranchBar, renderExamBranchBar, renderQbBranchBar, renderSurveyBranchBar,
      renderBranchBars, renderTeachersBranchBar, renderClasses, loadSeminars, renderLessons, renderClassPrereqTable,
      populateExamDeptSelect, renderTeachers, renderSupport, renderFeedback, renderLogClassesBranchBar
@@ -14665,8 +14729,8 @@
   const $ = id => document.getElementById(id);
   const fa = n => String(n).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]);
   const esc = SadaAttendance.esc;
-  let TERMS = [], LOADED = false;
-  // مسئول آموزش فقط شعبه‌ی خودش را دارد؛ انتخاب شعبه فقط برای مدیر کل است
+  let TERMS = [], LOADED = false, MULTI = false;
+  // مسئولِ تک‌شعبه‌ای فقط شعبه‌ی خودش را دارد؛ انتخاب شعبه برای مدیر کل و مسئولِ چندشعبه‌ای است
   if(ROLE === 'officer') $('attBranchField').style.display = 'none';
 
   function fillYears(){
@@ -14683,9 +14747,9 @@
     const body = $('attClassBody');
     if(!opCan('edu.attendance')) return;
     const term = $('attTermSel').value, branch = $('attBranchSel').value;
-    if(ROLE !== 'officer' && !branch){ body.innerHTML = '<tr class="empty-row"><td colspan="8">شعبه و دوره را انتخاب کنید</td></tr>'; return; }
+    if((ROLE !== 'officer' || MULTI) && !branch){ body.innerHTML = '<tr class="empty-row"><td colspan="8">شعبه و دوره را انتخاب کنید</td></tr>'; return; }
     body.innerHTML = '<tr class="empty-row"><td colspan="8">در حال بارگذاری…</td></tr>';
-    SadaAttendance.api('attendance/classes/?' + new URLSearchParams({ term, branch: ROLE === 'officer' ? '' : branch })).then(({ res, data }) => {
+    SadaAttendance.api('attendance/classes/?' + new URLSearchParams({ term, branch: (ROLE === 'officer' && !MULTI) ? '' : branch })).then(({ res, data }) => {
       if(!res.ok){ body.innerHTML = `<tr class="empty-row"><td colspan="8">${esc(data.detail || 'خطا در دریافت کلاس‌ها')}</td></tr>`; return; }
       if(!data.length){ body.innerHTML = '<tr class="empty-row"><td colspan="8">در این دوره کلاسی ثبت نشده است</td></tr>'; return; }
       body.innerHTML = data.map((c, i) => `<tr><td>${fa(i + 1)}</td><td>${esc(c.name)}</td><td>${esc(c.department_name)}</td><td>${c.term_label ? fa(c.term_label) : '—'}</td><td>${esc(c.teacher_name || '—')}</td><td>${fa(c.students)}</td><td>${c.sessions ? fa(c.sessions) : '—'}</td>
@@ -14703,6 +14767,12 @@
     Promise.all(jobs).then(([terms, branches]) => {
       TERMS = Array.isArray(terms) ? terms : (terms.results || []);
       fillYears();
+      // مسئولِ چندشعبه‌ای: فقط شعب مجاز خودش؛ پیش‌فرض شعبه‌ی خودش
+      MULTI = ROLE === 'officer' && window.opIsMulti(window.__adminProfile || {});
+      if(MULTI){
+        $('attBranchField').style.display = '';
+        $('attBranchSel').innerHTML = window.opBranchList(window.__adminProfile).map(n => `<option>${esc(n)}</option>`).join('');
+      }
       // پیش‌فرض: سالِ جاری شمسی (اگر در تقویم باشد)
       if(ROLE !== 'officer'){
         const bl = Array.isArray(branches) ? branches : (branches.results || []);

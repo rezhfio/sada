@@ -21,6 +21,7 @@ from ..ban_utils import auto_ban_days, jalali_str, today
 from ..class_common import fk_text, public_registration_enabled, site_settings
 from ..common import ApiError, Audit, detail_error, Body, Validator, forbidden, iso, not_found, read_body
 from ..db import get_db
+from ..permissions import branch_allowed, officer_choose_branch, officer_scope
 from ..enroll_snapshot import duration_hours_raw, fill_snapshot
 from ..member_profile import INCOMPLETE_INFO_MESSAGE, member_missing_fields
 from ..models import (
@@ -198,16 +199,14 @@ def _validate_class_rules(db: Session, attrs, instance: Class | None):
 
 
 def _officer_check_branch(db, p, branch):
-    own = officer_branch_name(db, p)
-    if own is not None and not same_branch(branch, own):
+    if not branch_allowed(officer_scope(db, p), branch):
         raise forbidden(OFFICER_ONLY_OWN_BRANCH)
 
 
 def _class_for_write(db, p, pk):
     """مسئول آموزش فقط کلاس‌های شعبه‌ی خودش را می‌بیند (وگرنه ۴۰۴)."""
     c = _get_or_404(db, Class, pk, 'Class')
-    own = officer_branch_name(db, p)
-    if own is not None and not same_branch(c.branch, own):
+    if not branch_allowed(officer_scope(db, p), c.branch):
         raise not_found('Class')
     return c
 
@@ -483,9 +482,9 @@ def classes_students(pk: str, db: Session = Depends(get_db), p: Principal | None
         raise ApiError({'detail': NOT_AUTH}, 403)
     cls = _get_or_404(db, Class, pk, 'Class')
     teacher = teacher_employee(p)
-    own = officer_branch_name(db, p)
-    is_manager = staff_role(p) is not None and own is None
-    is_officer_of_branch = own is not None and same_branch(cls.branch, own)
+    scope = officer_scope(db, p)
+    is_manager = staff_role(p) is not None and scope is None
+    is_officer_of_branch = scope is not None and branch_allowed(scope, cls.branch)
     is_class_teacher = teacher is not None and cls.teacher_id == teacher.id
     if not (is_manager or is_officer_of_branch or is_class_teacher):
         return JSONResponse({'detail': 'شما به لیست دانش‌پژوهان این کلاس دسترسی ندارید.'}, status_code=403)
@@ -761,20 +760,20 @@ def _visible_enrollments(db: Session, p, request_query=None):
             rows = [e for e in rows if members[e.member_id].national_id == q['member_national_id']]
         if q.get('member_membership_code'):
             rows = [e for e in rows if members[e.member_id].membership_code == q['member_membership_code']]
-        own = officer_branch_name(db, p)
-        if own is not None:
-            if not own:
+        scope = officer_scope(db, p)
+        if scope is not None:
+            if not scope:
                 return []
             classes = {c.id: c for c in db.scalars(select(Class))}
             lessons = {l.id: l for l in db.scalars(select(Lesson))}
-            class_branches = {c.branch for c in classes.values() if same_branch(c.branch, own)}
+            class_branches = {c.branch for c in classes.values() if branch_allowed(scope, c.branch)}
 
             def mine(e):
                 if e.class_obj_id is not None:
                     c = classes.get(e.class_obj_id)
                     return c is not None and c.branch in class_branches
                 lesson = lessons.get(e.lesson_id) if e.lesson_id else None
-                if lesson is not None and same_branch(lesson.branch, own):
+                if lesson is not None and branch_allowed(scope, lesson.branch):
                     return True
                 return e.branch in class_branches
             rows = [e for e in rows if mine(e)]

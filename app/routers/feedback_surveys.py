@@ -28,6 +28,7 @@ from ..common import (
     MSG_NULL, MSG_REQUIRED, ApiError, Audit, Body, Validator, _MISSING, forbidden, iso, not_found, read_body,
 )
 from ..db import get_db
+from ..permissions import branch_allowed, officer_choose_branch, officer_scope
 from ..enroll_snapshot import duration_hours_raw
 from ..models import (
     AcademicTerm, Class, ClassSurvey, ClassSurveyQuestion, ClassSurveyResponse, Enrollment, Lesson, Seminar,
@@ -462,7 +463,7 @@ def _responses_ordered(db, *conds):
 @router.get('/summary/')
 def summary(branch: str = '', db: Session = Depends(get_db), p: Principal = Depends(require_staff)):
     """گزارش کلی نظرسنجی‌های یک شعبه (یا «ملی» برای مدیر کل بدون branch)."""
-    own = officer_branch_name(db, p)
+    own = officer_choose_branch(db, p, branch)
     wanted = own if own is not None else (branch or '').strip()
     name = (canonical_branch_name(db, wanted) or wanted) if wanted else ''
     class_conds = [ClassSurveyResponse.branch == name] if name else []
@@ -541,7 +542,7 @@ def results(class_id: str = '', seminar_id: str = '', branch: str = '', db: Sess
     else:
         result_questions = template_questions(db)
     if staff_role(p) == ROLE_OFFICER:
-        own = canonical_branch_name(db, p.employee.branch)
+        own = canonical_branch_name(db, officer_choose_branch(db, p, branch))
         conds.append(ClassSurveyResponse.branch == own if own else ClassSurveyResponse.id.is_(None))
     else:
         wanted = (branch or '').strip()
@@ -560,8 +561,7 @@ def _manageable_class(db, p, class_id):
     klass = db.get(Class, int(text)) if text.isdigit() and int(text) <= MAX_INT else None
     if klass is None:
         raise ApiError({'detail': 'کلاس پیدا نشد.'}, 404)
-    own = officer_branch_name(db, p)
-    if own is not None and not same_branch(klass.branch, own):
+    if not branch_allowed(officer_scope(db, p), klass.branch):
         raise forbidden('این کلاس مربوط به شعبه‌ی شما نیست.')
     return klass
 
@@ -626,11 +626,11 @@ def _scoped_class_questions(db, p, class_id=''):
     if class_id and str(class_id).isdigit() and int(class_id) <= MAX_INT:
         stmt = stmt.where(ClassSurveyQuestion.class_obj_id == int(class_id))
     rows = list(db.scalars(stmt.order_by(ClassSurveyQuestion.order, ClassSurveyQuestion.id)))
-    own = officer_branch_name(db, p)
-    if own is not None:
+    scope = officer_scope(db, p)
+    if scope is not None:
         branches = {c.id: c.branch for c in db.scalars(select(Class).where(
             Class.id.in_({q.class_obj_id for q in rows} or {0})))}
-        rows = [q for q in rows if same_branch(branches.get(q.class_obj_id), own)]
+        rows = [q for q in rows if branch_allowed(scope, branches.get(q.class_obj_id))]
     return rows
 
 
@@ -659,8 +659,7 @@ def cq_create(request: Request, body: Body = Depends(read_body), db: Session = D
     if klass is None:
         raise list_error('class_id', 'کلاس مشخص نشده یا پیدا نشد.')
     out = _finish_question(out, None)
-    own = officer_branch_name(db, p)
-    if own is not None and not same_branch(klass.branch, own):
+    if not branch_allowed(officer_scope(db, p), klass.branch):
         raise forbidden('این کلاس مربوط به شعبه‌ی شما نیست.')
     last = db.scalar(select(func.max(ClassSurveyQuestion.order)).where(ClassSurveyQuestion.class_obj_id == klass.id)) or 0
     q = ClassSurveyQuestion(class_obj_id=klass.id, order=last + 1, **out)
@@ -992,7 +991,7 @@ def g_submit(pk: str, request: Request, body: Body = Depends(read_body), db: Ses
 def g_results(pk: str, branch: str = '', db: Session = Depends(get_db), p: Principal = Depends(require_manager)):
     survey = _visible_general(db, p, pk)
     conds = [GeneralSurveyResponse.survey_id == survey.id]
-    wanted = (officer_branch_name(db, p) or branch or '').strip()
+    wanted = (officer_choose_branch(db, p, branch) or branch or '').strip()
     if wanted:
         conds.append(GeneralSurveyResponse.branch == (canonical_branch_name(db, wanted) or wanted))
     responses = list(db.scalars(select(GeneralSurveyResponse).where(*conds).order_by(

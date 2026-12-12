@@ -19,7 +19,7 @@ from ..common import Body, forbidden, read_body
 from ..db import get_db
 from ..finance_calc import build, canonical_branch
 from ..models import AcademicTerm, FeeSheet
-from ..permissions import officer_branch_name, require_staff, same_branch
+from ..permissions import branch_allowed, officer_scope, require_staff, same_branch
 from ..sections import can, require_perm
 from .calendar import term_code
 from .classmgmt_classes import _not_allowed
@@ -38,8 +38,7 @@ def _term_out(term):
 
 def _check_own_branch(db: Session, p: Principal, branch):
     """مسئول آموزش فقط به امور مالی شعبه‌ی خودش دسترسی دارد."""
-    own = officer_branch_name(db, p)
-    if own is not None and not same_branch(branch, own):
+    if not branch_allowed(officer_scope(db, p), branch):
         raise forbidden('شما فقط به امور مالی شعبه‌ی خودتان دسترسی دارید.')
 
 

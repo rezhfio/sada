@@ -23,10 +23,11 @@ from ..auth import Principal, current_principal
 from ..class_common import site_settings
 from ..common import Body, FieldError, Validator, iso, not_found, read_body, throttle_hit, throttled_error
 from ..db import get_db
+from ..permissions import branch_allowed, officer_choose_branch, officer_scope
 from ..models import Feedback, Member, MemberBan, User, _now
 from ..sections import can, require_perm
 from ..permissions import (
-    ROLE_MANAGER, ROLE_OFFICER, canonical_branch_name, require_staff, staff_role,
+    ROLE_MANAGER, ROLE_OFFICER, canonical_branch_name, officer_branch_name, require_staff, staff_role,
 )
 from ..sms import send_sms
 from ..utils import to_english_digits
@@ -85,8 +86,8 @@ def _scoped(db: Session, p: Principal):
     if role == ROLE_MANAGER:
         return list(rows)
     if role == ROLE_OFFICER:
-        branch = canonical_branch_name(db, p.employee.branch)
-        return [f for f in rows if f.branch == branch] if branch else []
+        scope = officer_scope(db, p)
+        return [f for f in rows if f.branch and branch_allowed(scope, f.branch)]
     return []
 
 

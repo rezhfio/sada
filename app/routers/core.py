@@ -27,6 +27,7 @@ from ..core_validators import (
     clean_education, clean_iban, clean_mobile, clean_national_id, clean_string_list,
 )
 from ..db import get_db
+from ..permissions import branch_allowed, officer_choose_branch, officer_scope
 from ..iban import bank_of
 from ..models import Branch, Employee, TeacherApplicant, User
 from ..permissions import (
@@ -73,12 +74,10 @@ def _fk_audit(db_session=None):
 
 def _scope_officer(db, p, rows):
     """مسئول آموزش فقط رکوردهای شعبه‌ی خودش را می‌بیند (مدیر: همه)."""
-    own = officer_branch_name(db, p)
-    if own is None:
+    scope = officer_scope(db, p)
+    if scope is None:
         return rows
-    if not own:
-        return []
-    return [r for r in rows if same_branch(r.branch, own)]
+    return [r for r in rows if branch_allowed(scope, r.branch)]
 
 
 def _ensure_username_format(username):
@@ -470,7 +469,10 @@ def _access_response(emp):
         return {'key': k, 'label': n['label'], 'enabled': on, 'default_closed': k in GRANT_KEYS,
                 'children': [node(c) for c in n['children']]}
 
-    return {'id': emp.id, 'name': emp.name, 'tree': [node(n) for n in TREE]}
+    return {'id': emp.id, 'name': emp.name, 'branch': emp.branch,
+            'extra_branches': [b for b in (emp.extra_branches if isinstance(emp.extra_branches, list) else [])
+                               if isinstance(b, str)],
+            'tree': [node(n) for n in TREE]}
 
 
 @router.post('/staff/{pk}/access/')
@@ -478,11 +480,31 @@ def staff_access_post(pk: str, request: Request, body: Body = Depends(read_body)
                       p: Principal = Depends(require_manager)):
     emp = _access_target(db, pk)
     wanted = body.get('permissions')
-    if not isinstance(wanted, dict) or not wanted:
+    has_extra = 'extra_branches' in body
+    if not has_extra and (not isinstance(wanted, dict) or not wanted):
+        raise detail_error('فهرست دسترسی‌ها (permissions) ارسال نشده است.')
+    if wanted is None:
+        wanted = {}
+    if not isinstance(wanted, dict):
         raise detail_error('فهرست دسترسی‌ها (permissions) ارسال نشده است.')
     unknown = [k for k in wanted if k not in LABELS]
     if unknown:
         raise detail_error(f'دسترسی نامعتبر: {unknown[0]}')
+    # شعب اضافی: هر مورد باید شعبه‌ی موجود باشد؛ شعبه‌ی خودِ مسئول و موارد تکراری نادیده گرفته می‌شوند
+    old_extra = [b for b in (emp.extra_branches if isinstance(emp.extra_branches, list) else []) if isinstance(b, str)]
+    new_extra = old_extra
+    if has_extra:
+        raw_list = body.get('extra_branches')
+        if not isinstance(raw_list, list) or any(not isinstance(x, str) for x in raw_list):
+            raise detail_error('فهرست شعب اضافی (extra_branches) نامعتبر است.')
+        new_extra = []
+        for raw in raw_list:
+            name = canonical_branch_name(db, raw)
+            if not name:
+                raise detail_error(f'شعبه‌ی «{raw}» وجود ندارد.')
+            if same_branch(name, emp.branch) or any(same_branch(name, x) for x in new_extra):
+                continue
+            new_extra.append(name)
     old_closed = stored_denied(emp.denied_sections)
     old_granted = stored_grants(emp.denied_sections)
     new_closed, new_granted = set(old_closed), set(old_granted)
@@ -493,7 +515,10 @@ def staff_access_post(pk: str, request: Request, body: Body = Depends(read_body)
             (new_granted.add if enabled else new_granted.discard)(key)
         else:
             (new_closed.discard if enabled else new_closed.add)(key)
-    emp.denied_sections = pack(new_closed, new_granted)
+    if wanted:
+        emp.denied_sections = pack(new_closed, new_granted)
+    if has_extra:
+        emp.extra_branches = new_extra
     db.commit()
 
     def _state(k, closed, granted):
@@ -503,6 +528,8 @@ def staff_access_post(pk: str, request: Request, body: Body = Depends(read_body)
         {'field': PATHS[k], 'old': _state(k, old_closed, old_granted), 'new': _state(k, new_closed, new_granted)}
         for k in ALL_KEYS if _state(k, old_closed, old_granted) != _state(k, new_closed, new_granted)
     ]
+    if has_extra and set(old_extra) != set(new_extra):
+        changes.append({'field': 'شعب اضافی', 'old': '، '.join(old_extra) or 'ندارد', 'new': '، '.join(new_extra) or 'ندارد'})
     if changes:
         audit_mod.record(
             request, 'staff', 'officer_access_update', f'تغییر دسترسی مسئول آموزش «{emp.name}»',
@@ -721,7 +748,7 @@ def applicants_create(request: Request, body: Body = Depends(read_body), db: Ses
         if wait is not None:
             raise throttled_error(wait)
     data = _validate_applicant(db, body)
-    own = officer_branch_name(db, p)
+    own = officer_choose_branch(db, p, data.get('branch'))
     if own:
         data['branch'] = own
     applicant = TeacherApplicant()

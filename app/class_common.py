@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from .common import default_fk_text
 from .models import AcademicTerm, Department, Lesson, SiteSettings
-from .permissions import ROLE_OFFICER, officer_branch_name, same_branch, staff_role
+from .permissions import ROLE_OFFICER, branch_allowed, officer_branch_name, officer_scope, same_branch, staff_role
 from .utils import today_jalali
 
 
@@ -69,12 +69,10 @@ def public_registration_enabled(db: Session, settings: SiteSettings | None = Non
 
 def scope_rows_to_officer(db: Session, p, rows, get_branch):
     """اگر کاربر «مسئول آموزش» است فقط ردیف‌های شعبه‌ی خودش را نگه می‌دارد (مدیر: همه)."""
-    own = officer_branch_name(db, p)
-    if own is None:
+    scope = officer_scope(db, p)
+    if scope is None:
         return list(rows)
-    if not own:
-        return []
-    return [r for r in rows if same_branch(get_branch(r), own)]
+    return [r for r in rows if branch_allowed(scope, get_branch(r))]
 
 
 def branch_key(db: Session, name):

@@ -32,13 +32,14 @@ from ..common import (detail_error,
     media_url, not_found, read_body, save_upload,
 )
 from ..db import get_db
+from ..permissions import branch_allowed, officer_choose_branch, officer_scope
 from ..default_rules import DEFAULT_RULES
 from ..models import (
     AcademicTerm, Announcement, AuditLog, Branch, Department, Employee, Enrollment, Lesson, Member, MemberBan, Seminar,
     SeminarEnrollment, SeminarSession, Slide, User,
 )
 from ..permissions import (
-    NOT_AUTH, ROLE_MANAGER, canonical_branch_name, officer_branch_name, read_open_write_manager,
+    NOT_AUTH, ROLE_MANAGER, ROLE_OFFICER, canonical_branch_name, officer_branch_name, officer_branches, read_open_write_manager,
     read_open_write_staff, require_manager, require_staff, same_branch, staff_role, teacher_employee,
 )
 from ..slide_defaults import DEPT_COLORS, DEPT_SLIDES
@@ -191,16 +192,14 @@ def _validate_seminar(db: Session, body: Body, instance: Seminar | None = None, 
 
 
 def _seminar_officer_check(db, p, branch):
-    own = officer_branch_name(db, p)
-    if own is not None and not same_branch(branch, own):
+    if not branch_allowed(officer_scope(db, p), branch):
         raise forbidden(OFFICER_ONLY_OWN_BRANCH)
 
 
 def _seminar_for_write(db, p, pk):
     """مسئول آموزش فقط سمینارهای شعبه‌ی خودش را می‌بیند (وگرنه ۴۰۴)."""
     s = _get_or_404(db, Seminar, pk, 'Seminar')
-    own = officer_branch_name(db, p)
-    if own is not None and not same_branch(s.branch, own):
+    if not branch_allowed(officer_scope(db, p), s.branch):
         raise not_found('Seminar')
     return s
 
@@ -345,9 +344,9 @@ def seminars_students(pk: str, db: Session = Depends(get_db), p: Principal | Non
         raise ApiError({'detail': NOT_AUTH}, 403)
     s = _get_or_404(db, Seminar, pk, 'Seminar')
     teacher = teacher_employee(p)
-    own = officer_branch_name(db, p)
-    is_manager = staff_role(p) is not None and own is None
-    is_officer_of_branch = own is not None and same_branch(s.branch, own)
+    scope = officer_scope(db, p)
+    is_manager = staff_role(p) is not None and scope is None
+    is_officer_of_branch = scope is not None and branch_allowed(scope, s.branch)
     is_seminar_teacher = teacher is not None and s.teacher_id == teacher.id
     if not (is_manager or is_officer_of_branch or is_seminar_teacher):
         return JSONResponse({'detail': 'شما به لیست شرکت‌کنندگان این سمینار دسترسی ندارید.'}, status_code=403)
@@ -901,9 +900,9 @@ def _validate_announcement(db: Session, body: Body, partial=False):
 def _announcement_scope(db, p):
     """مسئول آموزش: فقط اطلاعیه‌های شعبه‌ی خودش؛ مدیر: همه."""
     rows = list(db.scalars(select(Announcement).order_by(Announcement.created_at.desc(), Announcement.id.desc())))
-    own = officer_branch_name(db, p)
-    if own is not None:
-        rows = [a for a in rows if same_branch(a.branch, own)]
+    scope = officer_scope(db, p)
+    if scope is not None:
+        rows = [a for a in rows if branch_allowed(scope, a.branch)]
     return rows
 
 
@@ -915,8 +914,7 @@ def _announcement_or_404(db, p, pk):
 
 
 def _announcement_own_or_403(db, p, branch):
-    own = officer_branch_name(db, p)
-    if own is not None and not same_branch(branch, own):
+    if not branch_allowed(officer_scope(db, p), branch):
         raise forbidden('شما فقط اطلاعیه‌های شعبه‌ی خودتان را می‌توانید مدیریت کنید.')
 
 
@@ -929,9 +927,8 @@ def announcements_list(db: Session = Depends(get_db), p: Principal = Depends(req
 def announcements_create(request: Request, body: Body = Depends(read_body), db: Session = Depends(get_db),
                          p: Principal = Depends(require_staff)):
     data = _validate_announcement(db, body)
-    own = officer_branch_name(db, p)
-    if own is not None:
-        data['branch'] = own          # مسئول آموزش: همیشه شعبه‌ی خودش
+    if officer_scope(db, p) is not None:
+        data['branch'] = officer_choose_branch(db, p, data.get('branch'))     # مسئول: شعبه‌ی مجاز (پیش‌فرض: خودش)
     a = Announcement(**data)
     db.add(a)
     db.commit()
@@ -952,9 +949,8 @@ def announcements_patch(pk: str, request: Request, body: Body = Depends(read_bod
     audit.before(a)
     data = {k: x for k, x in _validate_announcement(db, body, True).items() if k in body.data}
     _announcement_own_or_403(db, p, a.branch)
-    own = officer_branch_name(db, p)
-    if own is not None:
-        data['branch'] = own
+    if officer_scope(db, p) is not None:
+        data['branch'] = officer_choose_branch(db, p, data.get('branch') or a.branch)
     for key, value in data.items():
         setattr(a, key, value)
     db.commit()
@@ -1027,12 +1023,16 @@ def dashboard_stats(db: Session = Depends(get_db), p: Principal = Depends(requir
         'logins_today': db.scalar(select(func.count(AuditLog.id)).where(*logins, AuditLog.created_at >= start_today)) or 0,
         'logins_7d': sum(counts.values()),
     }
-    own = officer_branch_name(db, p)
-    if own:
-        # مسئول آموزش: نمودار فقط برای شعبه‌ی خودش؛ شمار اعضای کل کشور را نمی‌بیند
+    if staff_role(p) == ROLE_OFFICER:
+        # مسئول آموزش: نمودار فقط برای شعبه‌ی خودش (و شعب اضافه‌ای که مدیر کل داده)؛ شمار اعضای کل کشور را نمی‌بیند
         from .classmgmt_reports import branch_enrollment_series
-        out['branch'] = own
-        out.update(branch_enrollment_series(db, own))
+        mine = officer_branches(db, p)
+        per_branch = [{'branch': b, **branch_enrollment_series(db, b)} for b in mine]
+        out['branch_series'] = per_branch
+        if per_branch:                      # سازگاری با فرانت قدیمی: همان شعبه‌ی خودش
+            out['branch'] = per_branch[0]['branch']
+            out['current_term_id'] = per_branch[0]['current_term_id']
+            out['series'] = per_branch[0]['series']
         return out
     total_members = db.scalar(select(func.count(Member.id))) or 0
     enrolled = db.scalar(select(func.count(func.distinct(Enrollment.member_id)))) or 0

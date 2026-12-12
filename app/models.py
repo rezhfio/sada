@@ -317,6 +317,7 @@ class Employee(Base):
     user_id: Mapped[Optional[int]] = mapped_column(ForeignKey('auth_user.id', ondelete='SET NULL'), unique=True, info={'label': 'حساب کاربری (ورود به سایت)', 'pos': 1})
     photo: Mapped[Optional[str]] = mapped_column(String(100), info={'label': 'عکس', 'pos': 15, 'upload_to': 'employee_photos/'})
     resume: Mapped[Optional[str]] = mapped_column(String(100), info={'label': 'رزومه', 'pos': 16, 'upload_to': 'employee_resumes/'})
+    extra_branches: Mapped[Any] = mapped_column(JSON, nullable=False, default=list, info={'label': 'شعب اضافی مسئول آموزش', 'pos': 17})
 
 
 

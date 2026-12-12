@@ -21,8 +21,9 @@ from .. import audit as audit_mod
 from ..auth import Principal
 from ..common import TEHRAN
 from ..db import get_db
+from ..permissions import branch_allowed, officer_choose_branch, officer_scope
 from ..models import AuditLog, LoginThrottle
-from ..permissions import ROLE_OFFICER, canonical_branch_name, require_manager, staff_role
+from ..permissions import ROLE_OFFICER, canonical_branch_name, officer_branch_name, require_manager, staff_role
 from ..utils import jalali_to_gregorian, parse_jalali_date, to_english_digits
 from .classmgmt_classes import _not_allowed
 from .classmgmt_site import _utc_iso
@@ -73,9 +74,9 @@ def _jalali_to_utc(text, end_of_day):
 def _scope(db: Session, p: Principal):
     """شرط‌های دسترسی: مسئول آموزش فقط شعبه‌ی خودش را می‌بیند (None = هیچ)."""
     if staff_role(p) == ROLE_OFFICER:
-        raw = p.employee.branch
-        branch = canonical_branch_name(db, raw) or (raw or '').strip()
-        return [AuditLog.branch == branch] if branch else [AuditLog.id < 0]
+        names = [canonical_branch_name(db, b) or (b or '').strip() for b in officer_scope(db, p)]
+        names = [n for n in names if n]
+        return [AuditLog.branch.in_(names)] if names else [AuditLog.id < 0]
     return []
 
 

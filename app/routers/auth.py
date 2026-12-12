@@ -22,7 +22,7 @@ from .. import audit, config, throttle
 from ..auth import CSRF_COOKIE, SESSION_COOKIE, Principal, current_principal, load_principal, new_csrf
 from ..db import get_db
 from ..models import Employee, EmployeeOTPCode, Member, OTPCode, User
-from ..permissions import ROLE_MANAGER, ROLE_OFFICER, STAFF_ROLES
+from ..permissions import ROLE_MANAGER, ROLE_OFFICER, STAFF_ROLES, employee_branches
 from ..security import check_password, make_password, make_session
 from ..sections import denied_permissions
 from ..sms import send_sms
@@ -76,6 +76,7 @@ def build_profile_payload(p: Principal) -> dict:
         'employee_role': employee.role if employee else None,
         'employee_depts': (employee.depts or []) if employee else [],
         'employee_branch': employee.branch if employee else None,
+        'employee_branches': employee_branches(employee) if employee else [],
         'employee_name': employee.name if employee else None,
         'employee_phone': employee.phone if employee else None,
         'denied_permissions': denied_permissions(p),

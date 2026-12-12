@@ -22,6 +22,7 @@ from ..auth import Principal, current_principal
 from ..ban_utils import jalali_str
 from ..common import TEHRAN, ApiError, Body, read_body
 from ..db import get_db
+from ..permissions import branch_allowed, officer_choose_branch, officer_scope
 from ..enroll_snapshot import duration_hours_raw
 from ..exam_state import class_exam_state
 from ..member_profile import member_missing_fields
@@ -100,10 +101,10 @@ def session_count(db: Session, cls: Class):
 def _access(db: Session, p, cls: Class):
     """نقش کاربر نسبت به این کلاس: 'manager' | 'officer' | 'teacher' | None."""
     teacher = teacher_employee(p)
-    own = officer_branch_name(db, p)
-    if staff_role(p) is not None and own is None:
+    scope = officer_scope(db, p)
+    if staff_role(p) is not None and scope is None:
         return 'manager'
-    if own is not None and same_branch(cls.branch, own):
+    if scope is not None and branch_allowed(scope, cls.branch):
         return 'officer'
     if teacher is not None and cls.teacher_id == teacher.id:
         return 'teacher'
@@ -244,7 +245,7 @@ def attendance_classes(request: Request, db: Session = Depends(get_db),
                        p: Principal | None = Depends(current_principal)):
     """?branch=&term=<id>: کلاس‌های یک شعبه در یک دوره (مدیر کل: شعبه لازم است؛ مسئول آموزش: شعبه‌ی خودش)."""
     _login(p)
-    own = officer_branch_name(db, p)
+    own = officer_choose_branch(db, p, request.query_params.get('branch'))
     if staff_role(p) is None:
         return _detail('دسترسی ندارید.', 403)
     q = request.query_params
@@ -319,6 +320,7 @@ def notification_send(request: Request, body: Body = Depends(read_body), db: Ses
         return _detail('عنوان یا متن اعلان بیش از حد طولانی است.', 400)
 
     own = officer_branch_name(db, p)          # None = مدیر کل
+    scope = officer_scope(db, p)              # None = مدیر کل؛ مسئول: همه‌ی شعب مجازش
     audience = str(body.get('audience') or '').strip()
     needed = {'all': 'notices.all', 'branch': 'notices.all', 'class': 'notices.class', 'member': 'notices.member'}
     if audience in needed:
@@ -327,16 +329,16 @@ def notification_send(request: Request, body: Body = Depends(read_body), db: Ses
     kind, class_name, label = 'manual', '', ''
 
     if audience == 'all':
-        if own is not None:
-            q = q.where(Member.branch.in_(_branch_variants(db, own)))
-            label = f'همه‌ی دانش‌پژوهان شعبه {own}'
+        if scope is not None:
+            q = q.where(Member.branch.in_([v for b in scope for v in _branch_variants(db, b)]))
+            label = 'همه‌ی دانش‌پژوهان شعبه ' + '، '.join(scope)
         else:
             label = 'همه‌ی دانش‌پژوهان'
     elif audience == 'branch':
         branch = canonical_branch_name(db, str(body.get('branch') or '').strip())
         if not branch:
             return _detail('شعبه نامعتبر است.', 400)
-        if own is not None and not same_branch(branch, own):
+        if not branch_allowed(scope, branch):
             return _detail('فقط می‌توانید به دانش‌پژوهان شعبه‌ی خودتان اعلان بفرستید.', 403)
         q = q.where(Member.branch.in_(_branch_variants(db, branch)))
         label = f'دانش‌پژوهان شعبه {branch}'
@@ -349,7 +351,7 @@ def notification_send(request: Request, body: Body = Depends(read_body), db: Ses
             pass
         if cls is None:
             return _detail('کلاس پیدا نشد.', 404)
-        if own is not None and not same_branch(cls.branch, own):
+        if not branch_allowed(scope, cls.branch):
             return _detail('فقط برای کلاس‌های شعبه‌ی خودتان می‌توانید اعلان بفرستید.', 403)
         q = q.where(Member.id.in_(select(Enrollment.member_id).where(Enrollment.class_obj_id == cls.id)))
         kind, class_name, label = 'class', cls.name, f'دانش‌پژوهان کلاس «{cls.name}»'
@@ -358,7 +360,7 @@ def notification_send(request: Request, body: Body = Depends(read_body), db: Ses
         m = db.scalars(select(Member).where(Member.national_id == nid)).first() if nid else None
         if m is None:
             return _detail('دانش‌پژوهی با این کد ملی پیدا نشد.', 404)
-        if own is not None and not same_branch(m.branch, own):
+        if not branch_allowed(scope, m.branch):
             return _detail('این دانش‌پژوه جزو شعبه‌ی شما نیست.', 403)
         q = q.where(Member.id == m.id)
         u = db.get(User, m.user_id)
@@ -385,10 +387,10 @@ def notification_send(request: Request, body: Body = Depends(read_body), db: Ses
 def notification_sent(db: Session = Depends(get_db), p: Principal = Depends(require_staff)):
     rows = db.scalars(select(NotificationBatch).order_by(NotificationBatch.created_at.desc(),
                                                          NotificationBatch.id.desc()))
-    own = officer_branch_name(db, p)
+    scope = officer_scope(db, p)
     out = []
     for b in rows:
-        if own is not None and b.branch_scope != own:
+        if scope is not None and not branch_allowed(scope, b.branch_scope):
             continue
         out.append({'id': b.id, 'title': b.title, 'text': b.text, 'audience': b.audience, 'created_by': b.created_by,
                     'recipients': b.recipients_count, 'created_at': _jalali_dt(b.created_at)})

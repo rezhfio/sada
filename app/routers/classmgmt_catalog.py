@@ -24,6 +24,7 @@ from ..auth import Principal
 from ..class_common import branch_key, fk_text, public_registration_enabled, scope_rows_to_officer, site_settings
 from ..common import ApiError, Audit, Body, FieldError, Validator, detail_error, forbidden, iso, not_found, read_body
 from ..db import get_db
+from ..permissions import branch_allowed, officer_choose_branch, officer_scope
 from ..models import (
     BranchDepartment, Department, Employee, Lesson, Question, QuestionSubmission, SiteSettings, TeacherLessonPermission,
 )
@@ -242,15 +243,13 @@ def _validate_lesson(db, body: Body, instance=None, partial=False):
 def _lesson_for_write(db, p, pk):
     """مسئول آموزش فقط درس‌های شعبه‌ی خودش را می‌بیند (وگرنه ۴۰۴)."""
     l = _get_or_404(db, Lesson, pk, 'Lesson')
-    own = officer_branch_name(db, p)
-    if own is not None and not same_branch(l.branch, own):
+    if not branch_allowed(officer_scope(db, p), l.branch):
         raise not_found('Lesson')
     return l
 
 
 def _officer_check_branch(db, p, branch):
-    own = officer_branch_name(db, p)
-    if own is not None and not same_branch(branch, own):
+    if not branch_allowed(officer_scope(db, p), branch):
         raise forbidden(OFFICER_ONLY_OWN_BRANCH)
 
 
@@ -377,9 +376,9 @@ def _visible_questions(db, p, lesson_filter=''):
     """سؤال‌های قابل‌دیدن: مسئول آموزش فقط شعبه‌ی خودش؛ مدرس فقط درس‌های مجازش."""
     rows = list(db.scalars(select(Question).order_by(Question.created_at.desc(), Question.id.desc())))
     lessons = {l.id: l for l in db.scalars(select(Lesson))}
-    own = officer_branch_name(db, p)
-    if own is not None:
-        rows = [q for q in rows if q.lesson_id in lessons and same_branch(lessons[q.lesson_id].branch, own)] if own else []
+    scope = officer_scope(db, p)
+    if scope is not None:
+        rows = [q for q in rows if q.lesson_id in lessons and branch_allowed(scope, lessons[q.lesson_id].branch)]
     allowed = _teacher_lesson_ids(db, p)
     if allowed is not None:
         rows = [q for q in rows if q.lesson_id in allowed]
@@ -448,10 +447,10 @@ def _check_lesson_branch(db, p, lesson_id):
     """مدرس مستقیم در بانک نمی‌نویسد؛ مسئول آموزش فقط برای درس‌های شعبه‌ی خودش."""
     if _teacher_lesson_ids(db, p) is not None:
         raise forbidden('سؤال‌ها را از «ارسال سؤالات برای مدیر» بفرستید؛ پس از تأیید مدیر وارد بانک می‌شوند.')
-    own = officer_branch_name(db, p)
-    if own is not None and lesson_id is not None:
+    scope = officer_scope(db, p)
+    if scope is not None and lesson_id is not None:
         lesson = db.get(Lesson, lesson_id)
-        if lesson is not None and not same_branch(lesson.branch, own):
+        if lesson is not None and not branch_allowed(scope, lesson.branch):
             raise forbidden('شما فقط برای درس‌های شعبه‌ی خودتان می‌توانید سؤال ثبت کنید.')
 
 
@@ -487,8 +486,7 @@ def questions_bulk(request: Request, body: Body = Depends(read_body), db: Sessio
         lesson = db.get(Lesson, lesson_id)
     if lesson is None:
         return JSONResponse({'detail': 'درس معتبر نیست.'}, status_code=400)
-    own = officer_branch_name(db, p)
-    if own is not None and not same_branch(lesson.branch, own):
+    if not branch_allowed(officer_scope(db, p), lesson.branch):
         raise forbidden('شما فقط برای درس‌های شعبه‌ی خودتان می‌توانید سؤال ثبت کنید.')
     items = body.get('questions')
     if not isinstance(items, list) or not items:
@@ -607,9 +605,9 @@ def _visible_submissions(db, p, status=''):
     rows = list(db.scalars(select(QuestionSubmission).order_by(QuestionSubmission.created_at.desc(),
                                                                QuestionSubmission.id.desc())))
     lessons = {l.id: l for l in db.scalars(select(Lesson))}
-    own = officer_branch_name(db, p)
-    if own is not None:
-        rows = [s for s in rows if s.lesson_id in lessons and same_branch(lessons[s.lesson_id].branch, own)] if own else []
+    scope = officer_scope(db, p)
+    if scope is not None:
+        rows = [s for s in rows if s.lesson_id in lessons and branch_allowed(scope, lessons[s.lesson_id].branch)]
     teacher = teacher_employee(p)
     if teacher is not None:
         rows = [s for s in rows if s.teacher_id == teacher.id]
@@ -907,8 +905,7 @@ def _perm_teacher(db, p, teacher_id):
     if teacher is None:
         return None, JSONResponse({'detail': 'مدرس پیدا نشد.'}, status_code=404)
     if staff_role(p) == ROLE_OFFICER:
-        officer_branch = branch_key(db, p.employee.branch)
-        if not officer_branch or branch_key(db, teacher.branch) != officer_branch:
+        if not branch_allowed(officer_scope(db, p), teacher.branch):
             return None, JSONResponse({'detail': 'شما فقط به مدرسین شعبه‌ی خودتان دسترسی دارید.'}, status_code=403)
     return teacher, None
 

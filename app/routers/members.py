@@ -23,6 +23,7 @@ from ..auth import Principal, current_principal
 from ..ban_utils import ends_at_from_data, jalali_str, today
 from ..common import ApiError, Audit, Body, FieldError, Validator, detail_error, forbidden, not_found, read_body
 from ..db import get_db
+from ..permissions import branch_allowed, officer_choose_branch, officer_scope
 from ..member_profile import member_missing_fields
 from ..member_provinces import PROVINCES
 from ..models import Class, Enrollment, Member, MemberBan, Seminar, SeminarEnrollment, User
@@ -96,15 +97,18 @@ def _values_like(db: Session, column, branch):
 def _scoped_members(db: Session, p: Principal):
     """مسئول آموزش فقط اعضای شعبه‌ی خودش و دانش‌پژوهان کلاس/سمینارهای شعبه‌اش را می‌بیند."""
     q = select(Member).order_by(Member.id)
-    own = officer_branch_name(db, p)
-    if own is None:
+    scope = officer_scope(db, p)
+    if scope is None:
         return q
-    if not own:
+    if not scope:
         return q.where(Member.id < 0)
-    class_ids = select(Class.id).where(Class.branch.in_(_values_like(db, Class.branch, own)))
-    seminar_ids = select(Seminar.id).where(Seminar.branch.in_(_values_like(db, Seminar.branch, own)))
+
+    def like_all(column):
+        return [v for b in scope for v in _values_like(db, column, b)]
+    class_ids = select(Class.id).where(Class.branch.in_(like_all(Class.branch)))
+    seminar_ids = select(Seminar.id).where(Seminar.branch.in_(like_all(Seminar.branch)))
     return q.where(or_(
-        Member.branch.in_(_values_like(db, Member.branch, own)),
+        Member.branch.in_(like_all(Member.branch)),
         Member.id.in_(select(Enrollment.member_id).where(Enrollment.class_obj_id.in_(class_ids))),
         Member.id.in_(select(SeminarEnrollment.member_id).where(SeminarEnrollment.seminar_id.in_(seminar_ids))),
     ))

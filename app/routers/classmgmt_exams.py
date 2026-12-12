@@ -24,6 +24,7 @@ from .. import section_access
 from ..auth import Principal, current_principal
 from ..common import TEHRAN, Body, read_body
 from ..db import get_db
+from ..permissions import branch_allowed, officer_choose_branch, officer_scope
 from ..exam_state import QUESTION_COUNT, class_exam_state, usable_questions, valid_options
 from ..models import (
     AcademicTerm, Class, ClassSurvey, ClassSurveyQuestion, ClassSurveyResponse, Department, Enrollment, Lesson,
@@ -655,8 +656,7 @@ def exam_reset(request: Request, body: Body = Depends(read_body), db: Session = 
     a = db.scalars(select(PlacementAttempt).where(PlacementAttempt.id == pk,
                                                   PlacementAttempt.kind.in_([KIND_PLACEMENT, KIND_FREE]))).first() \
         if pk is not None else None
-    own = officer_branch_name(db, p)          # None = مدیر کل
-    if a is None or (own is not None and not same_branch(a.branch, own)):
+    if a is None or not branch_allowed(officer_scope(db, p), a.branch):
         return _detail('آزمون پیدا نشد.', 404)
     if a.status == S_IN_PROGRESS:
         return _detail('این آزمون هنوز در حال انجام است.', 400)

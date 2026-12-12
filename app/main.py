@@ -10,6 +10,7 @@ from fastapi.staticfiles import StaticFiles
 
 import hmac
 import time
+from urllib.parse import unquote
 
 from fastapi import Request
 from fastapi.exception_handlers import http_exception_handler as fastapi_http_exception_handler
@@ -86,6 +87,9 @@ async def api_guards(request: Request, call_next):
         uid = read_session(token) if token else None
         principal = await run_in_threadpool(_load_user, uid) if uid else None
         request.state.principal = principal
+        if principal is not None:
+            raw_active = request.headers.get('x-active-branch')
+            principal.active_branch = unquote(raw_active) if raw_active else None
         if principal is not None and request.method in _UNSAFE:
             cookie = request.cookies.get(CSRF_COOKIE, '')
             header = request.headers.get('x-csrftoken', '')
