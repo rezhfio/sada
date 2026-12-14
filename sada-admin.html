@@ -1262,7 +1262,7 @@
       .then(function(res){ return res.ok ? res.json() : null; })
       .then(function(data){
         if(!data || data.employee_role !== 'مدیر کل'){
-          window.location.href = '/admin';
+          window.location.href = '/login?type=staff';
           return;
         }
         window.__adminProfile = data;
@@ -1270,7 +1270,7 @@
         if(nameEl) nameEl.textContent = data.employee_name || 'مدیر کل';
         document.body.style.visibility = 'visible';
       })
-      .catch(function(){ window.location.href = '/admin'; });
+      .catch(function(){ window.location.href = '/login?type=staff'; });
   })();
 </script>
 
@@ -5061,7 +5061,7 @@
       credentials: 'include',
       headers: { 'X-CSRFToken': getCookie('csrftoken') || '' }
     }).finally(function(){
-      window.location.href = '/admin';
+      window.location.href = '/login?type=staff';
     });
   });
 
@@ -5116,7 +5116,7 @@
       const notLoggedIn = res.status === 401 ||
         (res.status === 403 && (!detailText || detailText.indexOf('اعتبارسنجی') !== -1 || /csrf/i.test(detailText)));
       if(notLoggedIn){
-        showToast('برای این کار باید با حساب مدیر کل وارد شده باشید (از /admin وارد شوید)');
+        showToast('برای این کار باید با حساب مدیر کل وارد شده باشید (از تب «مدیران» صفحه ورود وارد شوید)');
         throw new Error('auth-required');
       }
       if(!res.ok){

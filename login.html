@@ -260,6 +260,7 @@
     <div class="login-type-toggle" id="loginTypeToggle">
       <button type="button" class="login-type-btn active" data-login-type="student">دانش‌پژوه</button>
       <button type="button" class="login-type-btn" data-login-type="teacher">مدرس</button>
+      <button type="button" class="login-type-btn" data-login-type="staff">مدیران</button>
     </div>
 
     <div id="studentLoginFields">
@@ -312,6 +313,29 @@
       <div class="login-hint">
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
         <div><b>راهنمای ورود:</b> نام کاربری و رمز عبور شما را واحد آموزش خانه کارگر در اختیارتان قرار داده است. اگر آن را ندارید یا فراموش کرده‌اید، با واحد آموزش شعبه‌ی خود تماس بگیرید.</div>
+      </div>
+    </div>
+
+    <!-- ---- ورود مدیران (مدیر کل / مسئول آموزش) ---- -->
+    <div id="staffLoginFields" hidden>
+      <div class="login-field">
+        <label for="staffUsername">نام کاربری</label>
+        <input type="text" id="staffUsername" autocomplete="username">
+      </div>
+
+      <div class="login-field">
+        <label for="staffPassword">رمز عبور</label>
+        <div class="input-wrap">
+          <input type="password" id="staffPassword" autocomplete="current-password">
+          <button type="button" class="toggle-pass" id="toggleStaffPass" aria-label="نمایش رمز عبور">
+            <svg viewBox="0 0 24 24" id="staffEyeIcon"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="login-hint">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+        <div>مدیر کل و مسئول آموزش با نام کاربری و رمز عبور تعریف‌شده وارد می‌شوند؛ بر اساس سمت‌تان به پنل مربوطه منتقل می‌شوید.</div>
       </div>
     </div>
 
@@ -452,6 +476,13 @@
     const teacherEyeIcon = document.getElementById('teacherEyeIcon');
     const forgotPasswordFields = document.getElementById('forgotPasswordFields');
     const teacherForgotPasswordFields = document.getElementById('teacherForgotPasswordFields');
+    const staffLoginFields = document.getElementById('staffLoginFields');
+    const staffUsernameInput = document.getElementById('staffUsername');
+    const staffPasswordInput = document.getElementById('staffPassword');
+    const toggleStaffPassBtn = document.getElementById('toggleStaffPass');
+    const staffEyeIcon = document.getElementById('staffEyeIcon');
+    // نگاشت سمت هر کارمند به آدرس پنل مخصوص خودش
+    const STAFF_ROLE_TO_PANEL = { 'مدیر کل': '/panel', 'مسئول آموزش': '/officer-panel' };
     const tfpStep1 = document.getElementById('tfpStep1');
     const tfpStep2 = document.getElementById('tfpStep2');
     const otpLoginFields = document.getElementById('otpLoginFields');
@@ -474,8 +505,9 @@
       if(!btn) return;
       loginType = btn.dataset.loginType;
       loginTypeToggle.querySelectorAll('.login-type-btn').forEach(b => b.classList.toggle('active', b === btn));
-      studentLoginFields.hidden = (loginType === 'teacher');
-      teacherLoginFields.hidden = (loginType === 'student');
+      studentLoginFields.hidden = (loginType !== 'student');
+      teacherLoginFields.hidden = (loginType !== 'teacher');
+      staffLoginFields.hidden = (loginType !== 'staff');
       hideMessages();
       submitBtn.textContent = 'ورود';
     });
@@ -554,6 +586,7 @@
       hideMessages();
       studentLoginFields.hidden = !(view === 'login' && loginType === 'student');
       teacherLoginFields.hidden = !(view === 'login' && loginType === 'teacher');
+      staffLoginFields.hidden = !(view === 'login' && loginType === 'staff');
       forgotPasswordFields.hidden = (view !== 'forgot');
       teacherForgotPasswordFields.hidden = (view !== 'teacherForgot');
       otpLoginFields.hidden = (view !== 'otp');
@@ -625,6 +658,29 @@
     }
 
     function doNormalLogin(){
+      if(loginType === 'staff'){
+        const username = staffUsernameInput.value.trim();
+        const password = staffPasswordInput.value;
+        if(!username || !password){
+          showError('لطفاً نام کاربری و رمز عبور را وارد کنید.');
+          return;
+        }
+        hideMessages();
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'در حال ورود…';
+        postJSON('/auth/login/', { username, password, login_type: 'staff' })
+          .then(function(data){
+            const panelUrl = STAFF_ROLE_TO_PANEL[data.employee_role];
+            if(!panelUrl) throw new Error('این حساب به هیچ‌کدام از پنل‌های مدیریتی دسترسی ندارد.');
+            window.location.href = panelUrl;
+          })
+          .catch(function(err){
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'ورود';
+            showError(err.message || 'خطا در برقراری ارتباط با سرور. دوباره تلاش کنید.');
+          });
+        return;
+      }
       if(loginType === 'teacher'){
         const username = teacherUsernameInput.value.trim();
         const password = teacherPasswordInput.value.trim();
@@ -824,13 +880,25 @@
     passwordInput.addEventListener('keydown', function(e){ if(e.key === 'Enter') submitBtn.click(); });
     teacherUsernameInput.addEventListener('keydown', function(e){ if(e.key === 'Enter') teacherPasswordInput.focus(); });
     teacherPasswordInput.addEventListener('keydown', function(e){ if(e.key === 'Enter') submitBtn.click(); });
+    staffUsernameInput.addEventListener('keydown', function(e){ if(e.key === 'Enter') staffPasswordInput.focus(); });
+    staffPasswordInput.addEventListener('keydown', function(e){ if(e.key === 'Enter') submitBtn.click(); });
+    toggleStaffPassBtn.addEventListener('click', function(){
+      const isPass = staffPasswordInput.type === 'password';
+      staffPasswordInput.type = isPass ? 'text' : 'password';
+      staffEyeIcon.innerHTML = isPass
+        ? '<path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-7 0-11-7-11-7a21.8 21.8 0 0 1 5.06-6.06M9.9 4.24A10.94 10.94 0 0 1 12 4c7 0 11 7 11 7a21.8 21.8 0 0 1-2.61 3.61M14.12 14.12a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line>'
+        : '<path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"></path><circle cx="12" cy="12" r="3"></circle>';
+    });
 
     // اگر صفحه با ?type=teacher باز شده باشد (مثلاً از یک لینک مستقیم)، از
     // ابتدا تب «مدرس» انتخاب‌شده نمایش داده می‌شود
-    if(new URLSearchParams(window.location.search).get('type') === 'teacher'){
-      loginType = 'teacher';
+    // ?type=staff تب «مدیران» را باز می‌کند (پنل‌ها موقع خروج به همین آدرس برمی‌گردند)
+    const qType = new URLSearchParams(window.location.search).get('type');
+    const wanted = (qType === 'teacher' || qType === 'staff') ? qType : '';
+    if(wanted){
+      loginType = wanted;
       loginTypeToggle.querySelectorAll('.login-type-btn').forEach(b => {
-        b.classList.toggle('active', b.dataset.loginType === 'teacher');
+        b.classList.toggle('active', b.dataset.loginType === wanted);
       });
     }
 

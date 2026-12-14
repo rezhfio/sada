@@ -141,7 +141,6 @@ app.include_router(feedback_router.router)
 # نگاشت «مسیر تمیز» -> «فایل HTML» (همان نگاشت قبلی پروژه)
 FRONTEND_ROUTES = {
     '': 'sada.html',
-    'admin': 'admin-login.html',
     'login': 'login.html',
     'panel': 'sada-admin.html',
     'officer-panel': 'sada-admin-officer.html',
