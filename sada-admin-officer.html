@@ -7309,8 +7309,9 @@
   }
 
   function renderDeptBranchPickList(){
-    const q = deptBranchSearchInModal.value.trim();
-    const names = opAllowedBranchNames().filter(n => !q || n.includes(q));
+    const nz = t => String(t).replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/[\u200c\s]/g, '');
+    const q = nz(deptBranchSearchInModal.value);
+    const names = opAllowedBranchNames().filter(n => !q || nz(n).includes(q));
     if(names.length === 0){
       deptBranchChecklist.innerHTML = `<div class="no-match">شعبه‌ای یافت نشد</div>`;
       return;
@@ -14813,6 +14814,8 @@
   var MIN_ITEMS = 3;                                                 // از این تعداد گزینه به بالا نوار نمایش داده می‌شود
   function enhanceList(box){
     if (box.__ssl || !box.closest('.modal-box') || SKIP_IDS[box.id]) return;
+    // پاپ‌آپی که خودش کادر جست‌وجو دارد، کادر دوم نمی‌گیرد
+    if (box.closest('.modal-box').querySelector('.search-box input, input[type="search"]')) return;
     box.__ssl = true;
     var wrap = document.createElement('div');
     wrap.className = 'ss-lbox';

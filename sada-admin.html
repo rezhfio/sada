@@ -4199,15 +4199,15 @@
         موارد تیک‌خورده برای این مسئول باز است. با برداشتن تیک، آن کارت، بخش یا دکمه برایش بسته می‌شود؛ بستن یک بخش، همه‌ی زیرمجموعه‌هایش را هم می‌بندد.
         مسئول آموزش فقط به اطلاعات شعبه‌ی خودش و شعب اضافه‌ای که پایین‌تر تعیین می‌کنید دسترسی دارد.
       </p>
+      <div class="perm-toolbar">
+        <input type="search" id="accessSearch" placeholder="جستجو در شعب و دسترسی‌ها (مثلاً: اکسل، رده‌ی سنی)">
+        <button type="button" class="btn-ghost" id="accessOpenAll">باز کردن همه</button>
+        <button type="button" class="btn-ghost" id="accessCloseAll">بستن همه</button>
+      </div>
       <div class="perm-branches" id="accessBranchesBox">
         <div class="perm-branches-title">شعب اضافی</div>
         <p class="perm-branches-hint">این مسئول علاوه بر شعبه‌ی خودش، به شعبه‌هایی که اینجا تیک بزنید هم دسترسی پیدا می‌کند. اگر بیش از یک شعبه داشته باشد، در پنلش برای هر بخش پنجره‌ی انتخاب شعبه باز می‌شود. بدون تیک، فقط به شعبه‌ی خودش دسترسی دارد.</p>
         <div class="dept-branch-checklist" id="accessBranches"></div>
-      </div>
-      <div class="perm-toolbar">
-        <input type="search" id="accessSearch" placeholder="جستجو در دسترسی‌ها (مثلاً: اکسل، رده‌ی سنی)">
-        <button type="button" class="btn-ghost" id="accessOpenAll">باز کردن همه</button>
-        <button type="button" class="btn-ghost" id="accessCloseAll">بستن همه</button>
       </div>
       <div id="accessChecklist"></div>
     </div>
@@ -5423,6 +5423,7 @@
     const norm = s => (s || '').replace(/[\u200c\u0654\s]/g, '').replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/سؤ/g, 'سو');
     const q = norm(accessSearch.value);
     accessList.classList.toggle('is-searching', !!q);
+    accessBranchesBox.querySelectorAll('label').forEach(function(l){ l.style.display = !q || norm(l.textContent).includes(q) ? '' : 'none'; });
     // از برگ‌ها به بالا: گره دیده می‌شود اگر خودش، بالادستش یا یکی از زیرشاخه‌هایش منطبق باشد
     const nodes = Array.from(accessList.querySelectorAll('.perm-node'));
     const own = node => norm(node.querySelector(':scope > .perm-row label span').textContent).includes(q);
@@ -7197,8 +7198,9 @@
   }
 
   function renderDeptBranchPickList(){
-    const q = deptBranchSearchInModal.value.trim();
-    const filtered = BRANCHES.filter(b => !q || b.name.includes(q));
+    const nz = t => String(t).replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/[\u200c\s]/g, '');
+    const q = nz(deptBranchSearchInModal.value);
+    const filtered = BRANCHES.filter(b => !q || nz(b.name).includes(q));
 
     if(filtered.length === 0 && !((branchModalMode === 'analytics' || branchModalMode === 'support') && (!q || 'ملی'.includes(q)))){
       deptBranchChecklist.innerHTML = `<div class="no-match">شعبه‌ای یافت نشد</div>`;
@@ -14585,6 +14587,8 @@
   var MIN_ITEMS = 3;                                                 // از این تعداد گزینه به بالا نوار نمایش داده می‌شود
   function enhanceList(box){
     if (box.__ssl || !box.closest('.modal-box') || SKIP_IDS[box.id]) return;
+    // پاپ‌آپی که خودش کادر جست‌وجو دارد، کادر دوم نمی‌گیرد
+    if (box.closest('.modal-box').querySelector('.search-box input, input[type="search"]')) return;
     box.__ssl = true;
     var wrap = document.createElement('div');
     wrap.className = 'ss-lbox';
