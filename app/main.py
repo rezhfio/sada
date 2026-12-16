@@ -154,7 +154,6 @@ FRONTEND_ROUTES = {
     'rules': 'rules.html',
     'teacher-profile': 'teacher-profile.html',
     'student-panel': 'student-panel.html',
-    'pre-registration': 'pre-registration.html',
 }
 
 

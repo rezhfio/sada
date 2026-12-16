@@ -469,27 +469,6 @@ class Notification(Base):
 
 
 
-class PreRegistration(Base):
-    __tablename__ = 'class_management_preregistration'
-    __table_args__ = (
-        Index('class_management_preregistration_lesson_id_fb1b10e7', 'lesson_id'),
-        Index('class_management_preregistration_member_id_9a1584bd', 'member_id'),
-        Index('class_management_preregistration_member_id_term_id_67b6a7e5', 'member_id', 'term_id', 'lesson_name', 'department_name', 'branch', unique=True),
-        Index('class_management_preregistration_term_id_7e401b37', 'term_id'),
-    )
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, info={'label': 'ID', 'pos': 0})
-    lesson_name: Mapped[str] = mapped_column(String(200), nullable=False, default='', info={'label': 'نام درس', 'pos': 4})
-    department_name: Mapped[str] = mapped_column(String(100), nullable=False, default='', info={'label': 'نام دپارتمان', 'pos': 5})
-    province: Mapped[str] = mapped_column(String(100), nullable=False, default='', info={'label': 'استان', 'pos': 6})
-    branch: Mapped[str] = mapped_column(String(100), nullable=False, default='', info={'label': 'شعبه', 'pos': 7})
-    created_at: Mapped[datetime.datetime] = mapped_column(DateTime, nullable=False, default=_now, info={'label': 'زمان ثبت', 'pos': 8, 'auto': True})
-    member_id: Mapped[int] = mapped_column(ForeignKey('members_member.id', ondelete='CASCADE'), nullable=False, info={'label': 'دانش\u200cپژوه', 'pos': 1})
-    term_id: Mapped[int] = mapped_column(ForeignKey('academic_calendar_academicterm.id', ondelete='CASCADE'), nullable=False, info={'label': 'دوره\u200cی هدف', 'pos': 2})
-    lesson_id: Mapped[Optional[int]] = mapped_column(ForeignKey('class_management_lesson.id', ondelete='SET NULL'), info={'label': 'درس', 'pos': 3})
-
-
-
 class Question(Base):
     __tablename__ = 'class_management_question'
     __table_args__ = (

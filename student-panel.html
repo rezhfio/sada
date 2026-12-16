@@ -738,29 +738,6 @@
   /* مقیاس کلی صفحه: ۹۵٪ (هم‌اندازه با سایت اصلی) */
   html{zoom:.95;}
 
-  /* ===== پیش‌ثبت‌نام و تقاضا ===== */
-  .pr-box{background:#fff;border:1px solid #dfe9ea;border-radius:16px;padding:22px 24px;box-shadow:0 2px 10px rgba(11,75,84,.05);}
-  .pr-notice{background:#fff8e6;border:1px solid #f0dca0;color:#5c4710;border-radius:12px;padding:14px 16px;font-size:13.5px;line-height:2;margin-bottom:16px;}
-  .pr-period{display:inline-block;background:#e4f3f3;color:#0b4b54;border-radius:999px;padding:4px 14px;font-size:12.5px;font-weight:700;margin-bottom:14px;}
-  .pr-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:14px;}
-  .pr-grid label{display:block;font-size:12.5px;font-weight:700;color:#3b5153;margin-bottom:5px;}
-  .pr-grid select{width:100%;font-family:inherit;font-size:13.5px;padding:10px 12px;border:1px solid #cfdcdd;border-radius:10px;background:#fff;}
-  /* کارت درس در پیش‌ثبت‌نام: مثل کارت کلاس در ثبت‌نام اصلی، با دکمه‌ی آبی */
-  .pr-lessons{display:block;margin:10px 0 16px;}
-  .pr-lesson{display:flex;align-items:center;justify-content:space-between;gap:14px;background:#fff;border:1px solid #e7eeee;border-radius:12px;padding:14px 16px;margin-bottom:10px;box-shadow:0 2px 8px rgba(0,60,65,.05);flex-wrap:wrap;cursor:default;font-size:14px;font-weight:700;color:#22302f;}
-  .pr-lesson.done{background:#fff;border-color:#e7eeee;color:#22302f;}
-  .pr-lesson .pr-name{flex:1;min-width:160px;}
-  .pr-pre-btn{font-family:inherit;font-size:12.5px;font-weight:700;background:linear-gradient(180deg,#3b8fe0,#1f6fc5);color:#fff;border:none;border-radius:8px;padding:9px 20px;cursor:pointer;transition:.15s;flex-shrink:0;}
-  .pr-pre-btn:hover{filter:brightness(1.08);}
-  .pr-pre-btn:disabled{background:#e2ecec;color:#0b4b54;cursor:default;filter:none;}
-  .pr-btn{border:none;cursor:pointer;font-family:inherit;font-weight:700;font-size:14px;background:linear-gradient(135deg,#2f9aa0,#0b4b54);color:#fff;padding:11px 26px;border-radius:10px;}
-  .pr-btn:disabled{opacity:.5;cursor:not-allowed;}
-  .pr-sub{font-size:14px;font-weight:800;color:#0b4b54;margin:20px 0 8px;}
-  .pr-mine{display:flex;flex-wrap:wrap;gap:8px;}
-  .pr-chip{display:inline-flex;align-items:center;gap:8px;background:#eef5f5;border-radius:999px;padding:6px 8px 6px 14px;font-size:13px;}
-  .pr-chip button{border:none;background:#d9e6e7;border-radius:50%;width:22px;height:22px;cursor:pointer;line-height:1;color:#3b5153;}
-  .pr-empty{color:#7a8a8a;font-size:13.5px;}
-  @media (max-width:700px){.pr-grid{grid-template-columns:1fr;}}
   #sp .sp-embed{padding:0;overflow:hidden;}
   #sp .sp-embed iframe{display:block;width:100%;height:calc(100vh - 150px);min-height:520px;border:0;}
 
@@ -1118,7 +1095,6 @@ body{background:linear-gradient(180deg,#e9f1f1 0,#f4f7f7 320px);}
       <button data-t="calendar"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>تقویم آموزشی</button>
       <button data-t="rules"><svg viewBox="0 0 24 24"><path d="M7 3h8l4 4v14H7z"/><path d="M15 3v4h4M10 12h6M10 16h6"/></svg>قوانین و مقررات</button>
       <button data-t="profile"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.5-7 8-7s8 3 8 7"/></svg>پروفایل من</button>
-      <button data-t="prereg"><svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>پیش‌ثبت‌نام</button>
     </div>
     </aside>
     <div class="sp-content">
@@ -1174,24 +1150,6 @@ body{background:linear-gradient(180deg,#e9f1f1 0,#f4f7f7 320px);}
         </form>
         <p class="help">پیام شما برای پشتیبانی شعبه‌ی انتخاب‌شده ارسال می‌شود و پاسخ از طریق شماره‌ی تماس شما اعلام می‌شود.</p>
         <button class="sbtn" id="spSend" type="button">ارسال به پشتیبانی</button>
-      </div>
-    </section>
-
-    <section class="sec" id="s-prereg">
-      <div class="pcard"><h2>پیش‌ثبت‌نام و تقاضا برای کلاس‌ها</h2>
-
-<div id="prRoot">
-  <div class="pr-notice">پیش‌ثبت‌نام و تقاضا به منزله‌ی ثبت‌نام در کلاس‌های دوره‌ی بعد نیست و فقط و فقط برای اطلاع آموزش از درخواست دانش‌پژوهان برای کلاس‌های دوره‌ی بعد است؛ این درخواست‌ها تأثیر مستقیم بر کلاس‌های دوره‌ی بعد دارد.</div>
-  <div class="pr-period" id="prPeriod">در حال بارگذاری…</div>
-  <div class="pr-grid">
-    <div><label for="prProvince">استان</label><select id="prProvince"></select></div>
-    <div><label for="prBranch">شعبه</label><select id="prBranch"></select></div>
-    <div><label for="prDept">دپارتمان</label><select id="prDept"></select></div>
-  </div>
-  <div class="pr-lessons" id="prLessons"><span class="pr-empty">ابتدا استان، شعبه و دپارتمان را انتخاب کنید.</span></div>
-  <div class="pr-sub">درخواست‌های من برای دوره‌ی بعد</div>
-  <div class="pr-mine" id="prMine"><span class="pr-empty">درخواستی ثبت نشده است.</span></div>
-</div>
       </div>
     </section>
 
@@ -1311,7 +1269,6 @@ body{background:linear-gradient(180deg,#e9f1f1 0,#f4f7f7 320px);}
       // هر بار که تب باز می‌شود، صفحه دوباره از سرور گرفته می‌شود تا همیشه به‌روز باشد
       if(fr) fr.src = fr.dataset.src + '&_=' + Date.now();
     }
-    if(b.dataset.t === 'prereg' && !window.__prInit){ window.__prInit = true; initPrereg({ api: API, csrf: () => cookie('csrftoken') || '', toast: toast }); }
   });
   function openTab(t){ const b = document.querySelector(`#tabs button[data-t="${t}"]`); if(b) b.click(); }
   // لینک‌هایی که باید داخل پنل باز شوند (تقویم آموزشی و قوانین)
@@ -1394,90 +1351,6 @@ body{background:linear-gradient(180deg,#e9f1f1 0,#f4f7f7 320px);}
   });
 
 
-
-  // ---- پیش‌ثبت‌نام و تقاضا برای دوره‌ی بعد ----
-  // cfg: { api: آدرس پایه‌ی API, csrf: () => توکن, toast: (متن) => ... }
-  function initPrereg(cfg){
-    const $ = id => document.getElementById(id);
-    const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-    const base = cfg.api + '/classmgmt/prereg/';
-    let opts = null, mine = [];
-
-    // فهرست شعب بر اساس استان انتخاب‌شده
-    function fillBranches(){
-      const p = $('prProvince').value;
-      const list = opts.branches.filter(b => !p || b.province === p);
-      $('prBranch').innerHTML = '<option value="">انتخاب شعبه</option>' + list.map(b => `<option>${esc(b.name)}</option>`).join('');
-    }
-    function renderMine(){
-      $('prMine').innerHTML = mine.length
-        ? mine.map(m => `<span class="pr-chip">${esc(m.lesson)} <small>(${esc(m.department)} - ${esc(m.branch)})</small><button type="button" data-id="${m.id}" title="حذف">×</button></span>`).join('')
-        : '<span class="pr-empty">درخواستی ثبت نشده است.</span>';
-    }
-    function renderLessons(){
-      const d = (opts.departments || []).find(x => String(x.id) === $('prDept').value);
-      if(!d){ $('prLessons').innerHTML = '<span class="pr-empty">ابتدا استان، شعبه و دپارتمان را انتخاب کنید.</span>'; return; }
-      const done = new Set(mine.filter(m => m.department === d.name && m.branch === $('prBranch').value).map(m => m.lesson));
-      // هر درس یک کارت با دکمه‌ی «پیش‌ثبت‌نام» (بدون چک‌باکس)
-      $('prLessons').innerHTML = d.lessons.map(l => `<div class="pr-lesson"><div class="pr-name">${esc(l.name)}</div>`
-        + (done.has(l.name)
-          ? '<button type="button" class="pr-pre-btn" disabled>پیش‌ثبت‌نام شد</button>'
-          : `<button type="button" class="pr-pre-btn" data-lid="${l.id}">پیش‌ثبت‌نام</button>`)
-        + '</div>').join('') || '<span class="pr-empty">درسی برای این دپارتمان تعریف نشده است.</span>';
-    }
-    function loadMine(){
-      return fetch(base, {credentials:'include'}).then(r => r.ok ? r.json() : {items:[]}).then(d => { mine = d.items || []; renderMine(); renderLessons(); });
-    }
-    function loadOptions(branch){
-      return fetch(base + 'options/' + (branch ? '?branch=' + encodeURIComponent(branch) : ''), {credentials:'include'}).then(r => r.json()).then(d => {
-        opts = d;
-        $('prPeriod').textContent = d.term ? ('پیش‌ثبت‌نام برای ' + d.term.label) : 'تقویم دوره‌ی بعد هنوز ثبت نشده است';
-        return d;
-      });
-    }
-    function fillDepts(){
-      $('prDept').innerHTML = '<option value="">انتخاب دپارتمان</option>' + (opts.departments || []).map(d => `<option value="${d.id}">${esc(d.name)}</option>`).join('');
-      renderLessons();
-    }
-
-    loadOptions('').then(d => {
-      $('prProvince').innerHTML = '<option value="">همه‌ی استان‌ها</option>' + d.provinces.map(p => `<option>${esc(p)}</option>`).join('');
-      // پیش‌فرض: استان و شعبه‌ی خودِ دانش‌پژوه
-      if(d.own.province) $('prProvince').value = d.own.province;
-      fillBranches();
-      if(d.own.branch && [...$('prBranch').options].some(o => o.value === d.own.branch)){
-        $('prBranch').value = d.own.branch;
-        loadOptions(d.own.branch).then(fillDepts);
-      }
-      loadMine();
-    });
-    $('prProvince').addEventListener('change', () => { fillBranches(); opts.departments = []; fillDepts(); });
-    $('prBranch').addEventListener('change', () => {
-      if(!$('prBranch').value){ opts.departments = []; fillDepts(); return; }
-      loadOptions($('prBranch').value).then(fillDepts);
-    });
-    $('prDept').addEventListener('change', renderLessons);
-
-    // کلیک روی «پیش‌ثبت‌نام» هر درس: همان درس ثبت می‌شود
-    $('prLessons').addEventListener('click', async e => {
-      const btn = e.target.closest('button[data-lid]'); if(!btn) return;
-      btn.disabled = true;
-      try{
-        await fetch(cfg.api + '/auth/csrf/', {credentials:'include'}).catch(() => {});
-        const r = await fetch(base, {method:'POST', credentials:'include',
-          headers:{'Content-Type':'application/json','X-CSRFToken': cfg.csrf()},
-          body: JSON.stringify({branch: $('prBranch').value, province: $('prProvince').value, lessons: [Number(btn.dataset.lid)]})});
-        const d = await r.json().catch(() => ({}));
-        if(r.ok){ cfg.toast('پیش‌ثبت‌نام شما ثبت شد'); await loadMine(); }
-        else { cfg.toast(d.detail || 'ثبت پیش‌ثبت‌نام انجام نشد'); btn.disabled = false; }
-      }catch(err){ cfg.toast('ارتباط با سرور برقرار نشد'); btn.disabled = false; }
-    });
-    $('prMine').addEventListener('click', async e => {
-      const b = e.target.closest('button[data-id]'); if(!b) return;
-      await fetch(base + '?id=' + b.dataset.id, {method:'DELETE', credentials:'include', headers:{'X-CSRFToken': cfg.csrf()}});
-      loadMine();
-    });
-  }
 
   // ارسال پیام پشتیبانی (kind = support)
   $('spSend').addEventListener('click', async () => {

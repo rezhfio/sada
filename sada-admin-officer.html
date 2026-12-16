@@ -12713,7 +12713,7 @@
     const hasTrend = d.series.length > 0;
     const arrow = delta.cls === 'up' ? '▲' : delta.cls === 'down' ? '▼' : '●';
     const passRate = (cur.passed + cur.failed_low + cur.absent) > 0 ? Math.round(cur.passed * 100 / (cur.passed + cur.failed_low + cur.absent)) : null;
-    const isNat = !pickedAnalyticsBranch || pickedAnalyticsBranch === AN_NATIONAL;   // حضور و غیاب و پیش‌ثبت‌نام در حالت ملی غیرفعال است
+    const isNat = !pickedAnalyticsBranch || pickedAnalyticsBranch === AN_NATIONAL;   // حضور و غیاب در حالت ملی غیرفعال است
 
     box.innerHTML = `
       <div class="an-top-actions" style="gap:10px;flex-wrap:wrap;">${true ? `<button class="an-xl ${isNat ? 'is-disabled' : ''}" type="button" data-an-att="1" ${isNat ? 'aria-disabled="true" title="برای حالت ملی غیرفعال است؛ شعبه‌ای را انتخاب کنید"' : ''}><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><polyline points="16 11 18 13 22 9"></polyline></svg>گزارش حضور و غیاب آنلاین</button>` : ''}<button class="an-xl" type="button" data-an-xl="all"><svg viewBox="0 0 24 24"><path d="M12 3v12m0 0l-4-4m4 4l4-4"></path><path d="M4 17v3h16v-3"></path></svg>خروجی اکسل کل گزارش</button></div>
@@ -12828,10 +12828,7 @@
       <div class="an-section-title">سرانه‌ی آموزشی ${anEsc(termLabel)}</div>
       <div class="an-card" id="anPerCap"></div>
       </div>
-      <div>
-      <div class="an-section-title">درخواست و تقاضای دانش‌پژوهان (پیش‌ثبت‌نام دوره‌ی بعد)</div>
-      <div class="an-card" id="anPrereg"></div>
-      </div>`;
+      `;
 
     // ---- نمودارها ----
     const curIdx = d.series.findIndex(s => d.term && s.term_id === d.term.id);
@@ -12908,41 +12905,6 @@
         <table class="hr-table"><thead><tr><th>نوع</th><th>ساعت</th><th>دانش‌پژوه</th><th>حق‌التدریس (تومان)</th><th>سرانه (تومان)</th></tr></thead><tbody>
           ${row('حضوری', pc.by_type['حضوری'])}${row('مجازی', pc.by_type['مجازی'])}${row('کل', pc)}</tbody></table>
         <div class="an-sub" style="margin-top:8px;">بر اساس ${anFa(pc.sheets)} برگه‌ی حق‌التدریس محاسبه‌شده${isNat ? ' (شعبه‌هایی که محاسبه شده‌اند)' : ''}. سرانه = مجموع حق‌التدریس ÷ تعداد دانش‌پژوهان.</div>`;
-    })();
-
-    // ---- پیش‌ثبت‌نام و تقاضا: آمار به تفکیک دپارتمان، دوره‌ای؛ با دکمه‌ی «ریز آمار» برای هر درس ----
-    (function(){
-      const box = document.getElementById('anPrereg');
-      if(isNat){ box.innerHTML = '<div class="an-att-msg" style="position:static;text-align:center;padding:26px;">لطفاً شعبه‌ای را انتخاب کنید<small style="display:block;margin-top:6px;">گزارش پیش‌ثبت‌نام برای حالت «ملی» غیرفعال است.</small></div>'; return; }
-      const pr = d.prereg || {periods: []};
-      if(!pr.periods.length){ box.innerHTML = '<div class="an-empty">هنوز پیش‌ثبت‌نامی ثبت نشده است.</div>'; return; }
-      box.innerHTML = `
-        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px;">
-          <select id="anPrPeriod" class="input" style="max-width:240px;">${pr.periods.map(p => `<option value="${p.id}">${anEsc(p.label)}</option>`).join('')}</select>
-          <button class="btn-ghost" type="button" id="anPrDetailBtn">ریز آمار پیش‌ثبت‌نام</button>
-        </div>
-        <div id="anPrBody"></div>`;
-      const sel = document.getElementById('anPrPeriod');
-      sel.value = pr.default || pr.periods[pr.periods.length - 1].id;
-      let showDetail = false;
-      function draw(){
-        const p = pr.periods.find(x => String(x.id) === sel.value);
-        const max = Math.max(1, ...p.departments.map(x => x.count));
-        let html = `<div class="an-sub">تعداد دانش‌پژوهان پیش‌ثبت‌نام‌کرده برای ${anEsc(p.label)}: <b>${anFa(p.total)}</b></div>`;
-        html += p.departments.map(x => `<div style="display:flex;align-items:center;gap:10px;margin:6px 0;font-size:13px;">
-          <span style="width:150px;flex:none;">${anEsc(x.name)}</span>
-          <span style="flex:1;background:#eef3f3;border-radius:6px;height:12px;overflow:hidden;"><i style="display:block;height:100%;width:${Math.round(x.count * 100 / max)}%;background:#23848a;"></i></span>
-          <b style="width:44px;text-align:left;">${anFa(x.count)}</b></div>`).join('');
-        if(showDetail){
-          html += `<table class="hr-table" style="margin-top:14px;"><thead><tr><th>دپارتمان</th><th>درس</th><th>تعداد پیش‌ثبت‌نام</th></tr></thead><tbody>${
-            p.lessons.map(l => `<tr><td>${anEsc(l.department)}</td><td>${anEsc(l.lesson)}</td><td>${anFa(l.count)} نفر</td></tr>`).join('')}</tbody></table>`;
-        }
-        document.getElementById('anPrBody').innerHTML = html;
-        document.getElementById('anPrDetailBtn').textContent = showDetail ? 'بستن ریز آمار' : 'ریز آمار پیش‌ثبت‌نام';
-      }
-      sel.addEventListener('change', draw);
-      document.getElementById('anPrDetailBtn').addEventListener('click', () => { showDetail = !showDetail; draw(); });
-      draw();
     })();
   }
 

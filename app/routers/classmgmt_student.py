@@ -7,13 +7,12 @@
   /api/classmgmt/attendance/classes/                 کلاس‌های یک شعبه در یک دوره
   /api/classmgmt/notifications/send|sent/            ارسال و تاریخچه‌ی اعلان (کارکنان)
   /api/classmgmt/student/notifications/(read/)       اعلان‌های دانش‌پژوه
-  /api/classmgmt/prereg/(options/)                   پیش‌ثبت‌نام دوره‌ی بعد
   /api/classmgmt/student/overview|profile/           پنل دانش‌پژوه
 """
 import datetime
 
 from fastapi import APIRouter, Depends, Request
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import JSONResponse
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
@@ -27,8 +26,8 @@ from ..enroll_snapshot import duration_hours_raw
 from ..exam_state import class_exam_state
 from ..member_profile import member_missing_fields
 from ..models import (
-    AcademicTerm, AttendanceMark, Branch, Class, Department, Employee, Enrollment, Lesson, Member, MemberBan,
-    Notification, NotificationBatch, PlacementAttempt, PreRegistration, Seminar, SeminarEnrollment, User,
+    AcademicTerm, AttendanceMark, Class, Department, Employee, Enrollment, Lesson, Member, MemberBan,
+    Notification, NotificationBatch, PlacementAttempt, Seminar, SeminarEnrollment, User,
 )
 from ..permissions import (
     NOT_AUTH, canonical_branch_name, member_of, officer_branch_name, require_staff, same_branch, staff_role,
@@ -461,164 +460,6 @@ def student_notifications_read(body: Body = Depends(read_body), db: Session = De
 def student_notifications_not_allowed(request: Request, p: Principal | None = Depends(current_principal)):
     _login(p)
     return _not_allowed(request)
-
-
-# ===========================================================================
-# پیش‌ثبت‌نام
-# ===========================================================================
-def _term_label(t: AcademicTerm):
-    from ..utils import to_persian_digits
-    return f'دوره {to_persian_digits(t.order)} سال {t.year}'
-
-
-def target_term(db: Session):
-    """دوره‌ی بعد از دوره‌ی جاری (None اگر در تقویم ثبت نشده)."""
-    terms = term_access.all_terms(db)
-    cur = term_access.current_term(terms)
-    if not cur:
-        return None
-    idx = terms.index(cur)
-    return terms[idx + 1] if idx + 1 < len(terms) else None
-
-
-@router.get('/prereg/options/')
-def prereg_options(request: Request, db: Session = Depends(get_db), p: Principal | None = Depends(current_principal)):
-    _login(p)
-    member = member_of(p)
-    if not member:
-        return _detail('فقط دانش‌پژوهان می‌توانند پیش‌ثبت‌نام کنند.', 403)
-    t = target_term(db)
-    branches = [{'name': b.name, 'province': b.province} for b in db.scalars(select(Branch).order_by(Branch.name))]
-    provinces = sorted({b['province'] for b in branches if b['province']})
-    data = {
-        'term': {'id': t.id, 'label': _term_label(t)} if t else None,
-        'provinces': provinces, 'branches': branches,
-        'own': {'province': member.province or '', 'branch': member.branch or ''},
-        'departments': [],
-    }
-    branch = (request.query_params.get('branch') or '').strip()
-    if branch:
-        depts = {d.id: d for d in db.scalars(select(Department))}
-        lessons = [l for l in db.scalars(select(Lesson)) if l.branch == '' or same_branch(l.branch, branch)]
-        lessons.sort(key=lambda l: (l.branch, depts[l.department_id].name, l.name, l.id))
-        by_dept = {}
-        for l in lessons:
-            by_dept.setdefault(l.department_id, {'id': l.department_id, 'name': depts[l.department_id].name,
-                                                 'class_type': l.class_type, 'lessons': []})['lessons'].append(
-                {'id': l.id, 'name': l.name})
-        data['departments'] = sorted(by_dept.values(), key=lambda d: d['name'])
-    return data
-
-
-@router.get('/prereg/')
-def prereg_get(db: Session = Depends(get_db), p: Principal | None = Depends(current_principal)):
-    _login(p)
-    member = member_of(p)
-    if not member:
-        return _detail('فقط دانش‌پژوهان.', 403)
-    t = target_term(db)
-    rows = []
-    if t:
-        rows = db.scalars(select(PreRegistration).where(PreRegistration.member_id == member.id,
-                                                        PreRegistration.term_id == t.id)
-                          .order_by(PreRegistration.created_at.desc(), PreRegistration.id.desc()))
-    items = [{'id': r.id, 'lesson': r.lesson_name, 'department': r.department_name, 'branch': r.branch,
-              'province': r.province} for r in rows]
-    return {'term': {'id': t.id, 'label': _term_label(t)} if t else None, 'items': items}
-
-
-MAX_PREREG = 5       # سقف: هر دانش‌پژوه برای هر دوره حداکثر ۵ پیش‌ثبت‌نام
-
-
-@router.post('/prereg/')
-def prereg_post(body: Body = Depends(read_body), db: Session = Depends(get_db),
-                p: Principal | None = Depends(current_principal)):
-    _login(p)
-    member = member_of(p)
-    if not member:
-        return _detail('فقط دانش‌پژوهان.', 403)
-    t = target_term(db)
-    if not t:
-        return _detail('تقویم دوره‌ی بعد هنوز ثبت نشده است؛ پیش‌ثبت‌نام فعلاً ممکن نیست.', 400)
-    branch = str(body.get('branch') or '').strip()
-    province = str(body.get('province') or '').strip()
-    ids = body.get('lessons') or []
-    if not branch or not isinstance(ids, list) or not ids:
-        return _detail('شعبه و حداقل یک درس را انتخاب کنید.', 400)
-    br = next((b for b in db.scalars(select(Branch).order_by(Branch.name)) if same_branch(b.name, branch)), None)
-    if not br:
-        return _detail('شعبه‌ی انتخاب‌شده معتبر نیست.', 400)
-    wanted = {int(i) for i in ids if str(i).isdigit() and int(i) <= 2147483647}
-    depts = {d.id: d for d in db.scalars(select(Department))}
-    lessons = sorted((l for l in db.scalars(select(Lesson)) if l.id in wanted),
-                     key=lambda l: (l.branch, depts[l.department_id].name, l.name, l.id))
-    used = db.scalar(select(func.count(PreRegistration.id)).where(PreRegistration.member_id == member.id,
-                                                                  PreRegistration.term_id == t.id)) or 0
-    if used >= MAX_PREREG:
-        return _detail(f'حداکثر {MAX_PREREG} پیش‌ثبت‌نام برای هر دوره مجاز است و سقف شما پر شده است.', 400)
-    added = 0
-    for l in lessons:
-        if used + added >= MAX_PREREG:
-            break
-        dept_name = depts[l.department_id].name
-        exists = db.scalars(select(PreRegistration.id).where(
-            PreRegistration.member_id == member.id, PreRegistration.term_id == t.id,
-            PreRegistration.lesson_name == l.name, PreRegistration.department_name == dept_name,
-            PreRegistration.branch == br.name)).first()
-        if exists is None:
-            db.add(PreRegistration(member_id=member.id, term_id=t.id, lesson_name=l.name, department_name=dept_name,
-                                   branch=br.name, lesson_id=l.id, province=br.province or province))
-            db.flush()
-            added += 1
-    db.commit()
-    return JSONResponse({'added': added}, status_code=201)
-
-
-@router.delete('/prereg/')
-def prereg_delete(request: Request, db: Session = Depends(get_db), p: Principal | None = Depends(current_principal)):
-    _login(p)
-    member = member_of(p)
-    pid = request.query_params.get('id', '')
-    if member and pid.isdigit() and int(pid) <= 2147483647:
-        db.execute(delete(PreRegistration).where(PreRegistration.id == int(pid),
-                                                 PreRegistration.member_id == member.id))
-        db.commit()
-    return Response(status_code=204)
-
-
-@router.put('/prereg/')
-@router.patch('/prereg/')
-@router.post('/prereg/options/')
-@router.put('/prereg/options/')
-@router.patch('/prereg/options/')
-@router.delete('/prereg/options/')
-def prereg_not_allowed(request: Request, p: Principal | None = Depends(current_principal)):
-    _login(p)
-    return _not_allowed(request)
-
-
-def prereg_report(db: Session, branch_names=None):
-    """گزارش پیش‌ثبت‌نام به تفکیک «دوره‌ی هدف» (برای آنالیتیکس)؛ branch_names=None یعنی ملی (همه‌ی شعب)."""
-    rows = list(db.scalars(select(PreRegistration)))
-    if branch_names is not None:
-        rows = [r for r in rows if r.branch in branch_names]
-    terms = {t.id: t for t in db.scalars(select(AcademicTerm).where(AcademicTerm.id.in_({r.term_id for r in rows})))}
-    periods = []
-    for tid in sorted(terms, key=lambda i: (terms[i].year, terms[i].order)):
-        sub = [r for r in rows if r.term_id == tid]
-        by_dept, by_lesson = {}, {}
-        for r in sub:
-            by_dept.setdefault(r.department_name, set()).add(r.member_id)
-            by_lesson.setdefault((r.department_name, r.lesson_name), set()).add(r.member_id)
-        depts = sorted(((k, len(v)) for k, v in by_dept.items()), key=lambda x: (-x[1], x[0]))
-        lessons = sorted(((k, len(v)) for k, v in by_lesson.items()), key=lambda x: (-x[1], x[0][1]))
-        periods.append({
-            'id': tid, 'label': _term_label(terms[tid]), 'total': len({r.member_id for r in sub}),
-            'departments': [{'name': d or '—', 'count': c} for d, c in depts],
-            'lessons': [{'department': k[0] or '—', 'lesson': k[1], 'count': c} for k, c in lessons]})
-    t = target_term(db)
-    default = t.id if t and t.id in terms else (periods[-1]['id'] if periods else None)
-    return {'periods': periods, 'default': default, 'target': _term_label(t) if t else None}
 
 
 # ===========================================================================

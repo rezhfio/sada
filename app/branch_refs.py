@@ -82,7 +82,6 @@ _OTHER_TITLES = {
     'class_management_announcement': 'اطلاعیه',
     'academic_calendar_termbranchaccess': 'دسترسی دوره به شعبه',
     'finance_feesheet': 'برگه‌ی حق‌التدریس',
-    'class_management_preregistration': 'پیش‌ثبت‌نام',
     'feedback_generalsurveyresponse': 'پاسخ نظرسنجی کلی',
 }
 _HANDLED = {

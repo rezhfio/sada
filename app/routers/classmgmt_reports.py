@@ -20,7 +20,7 @@ from ..common import TEHRAN, Body, read_body
 from ..db import get_db
 from ..models import (
     AcademicTerm, AttendanceMark, Branch, Class, Department, Employee, Enrollment, Feedback, Lesson, Member,
-    MemberBan, PreRegistration, Seminar, SeminarEnrollment, TeacherApplicant, User,
+    MemberBan, Seminar, SeminarEnrollment, TeacherApplicant, User,
 )
 from ..permissions import (
     branch_allowed, canonical_branch_name, officer_branch_name, officer_choose_branch, officer_scope, require_manager,
@@ -29,7 +29,7 @@ from ..permissions import (
 from ..utils import gregorian_to_jalali, jalali_to_gregorian
 from .calendar import term_code
 from .classmgmt_classes import _not_allowed
-from .classmgmt_student import prereg_report, session_count, valid_session_ids
+from .classmgmt_student import session_count, valid_session_ids
 
 router = APIRouter(prefix='/api/classmgmt')
 
@@ -348,7 +348,6 @@ def analytics(request: Request, db: Session = Depends(get_db), p: Principal = De
 
     return {
         'has_data': has_data,
-        'prereg': None if national else prereg_report(db, branch_values(db, PreRegistration, branch)),
         'attendance': attendance,
         'per_capita': _per_capita(db, term, None if national else [branch]) if term else None,
         'scope': {'national': national, 'branch': branch,
