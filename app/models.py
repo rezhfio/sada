@@ -351,6 +351,7 @@ class FeeSheet(Base):
     rate: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0, info={'label': 'هزینه\u200cی حق\u200cالتدریس هر ساعت (تومان)', 'pos': 3})
     overrides: Mapped[Any] = mapped_column(JSON, nullable=False, default=dict, info={'label': 'ساعت\u200cهای دستی', 'pos': 4})
     notes: Mapped[Any] = mapped_column(JSON, nullable=False, default=dict, info={'label': 'توضیحات مدرسین', 'pos': 5})
+    extras: Mapped[Any] = mapped_column(JSON, nullable=False, default=list, info={'label': 'اضافه حق\u200cالتدریس (مبلغ، دپارتمان، مدرسین، دلیل)', 'pos': 8})
     updated_at: Mapped[datetime.datetime] = mapped_column(DateTime, nullable=False, default=_now, onupdate=_now, info={'label': 'updated at', 'pos': 6, 'auto': True})
     term_id: Mapped[int] = mapped_column(ForeignKey('academic_calendar_academicterm.id', ondelete='CASCADE'), nullable=False, info={'label': 'دوره', 'pos': 2})
     updated_by_id: Mapped[Optional[int]] = mapped_column(ForeignKey('auth_user.id', ondelete='SET NULL'), info={'label': 'updated by', 'pos': 7})

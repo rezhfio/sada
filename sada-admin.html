@@ -1846,6 +1846,16 @@
         .fee-badge{display:inline-block;font-size:11px;border-radius:6px;padding:1px 7px;margin-inline-start:4px;}
         .fee-badge.warn{background:#fff1d6;color:#8a5a00;} .fee-badge.man{background:#fde9c9;color:#8a4b00;}
         .fee-reset{border:0;background:none;color:#1d7a7a;font-family:inherit;font-size:11.5px;cursor:pointer;text-decoration:underline;}
+        .fee-extra select,.fee-extra textarea{font-family:inherit;padding:8px 10px;border:1.5px solid #e0e8e8;border-radius:8px;font-size:13px;background:#fff;}
+        .fee-extra .fx-row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px;}
+        .fee-extra .fx-row>div{flex:1;min-width:190px;}
+        .fee-extra label.fx-l{display:block;font-size:12.5px;font-weight:700;color:#0b4b54;margin-bottom:5px;}
+        .fee-extra input[type=text]{font-family:inherit;padding:8px 10px;border:1.5px solid #e0e8e8;border-radius:8px;font-size:13px;width:100%;box-sizing:border-box;}
+        .fee-extra textarea{width:100%;box-sizing:border-box;min-height:64px;resize:vertical;}
+        .fee-extra .fx-teachers{display:flex;flex-wrap:wrap;gap:6px;}
+        .fee-extra .fx-teachers label{display:flex;align-items:center;gap:6px;font-size:13px;background:#f3f8f8;border:1px solid #d6e4e5;border-radius:8px;padding:6px 10px;cursor:pointer;}
+        .fee-extra .fx-item{border:1px solid #e3ecec;border-radius:10px;padding:10px 12px;margin-top:8px;background:#fafdfd;font-size:13px;line-height:1.9;}
+        .fee-extra .fx-item .fx-x{float:left;border:0;background:#fde8e8;color:#b42318;border-radius:8px;padding:4px 10px;cursor:pointer;font-family:inherit;}
         .fee-note{display:flex;gap:8px;align-items:center;padding:9px 14px;border-top:1px solid #edf1f1;font-size:12.5px;}
         .fee-note input{flex:1;font-family:inherit;padding:7px 10px;border:1.5px solid #e0e8e8;border-radius:8px;font-size:13px;}
         .fee-actions{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 18px;}
@@ -1881,6 +1891,18 @@
         <div class="fee-hint">ساعت خودکار = جلسه‌هایی که حضور و غیاب‌شان ثبت شده × ساعت هر جلسه (جلسه‌ای که حضور و غیابش ثبت نشده کنسل حساب می‌شود و جبرانی‌ها حساب می‌شوند). اگر حضور و غیاب ثبت نشده یا ساعت درست نیست، عدد هر کلاس را همین‌جا دستی عوض کنید.</div>
         <div class="fee-tools"><button class="btn-ghost" id="feeSelAll" type="button">انتخاب همه</button><span id="feeSelCount"></span></div>
         <div id="feeTeachers"></div>
+        <div class="fee-card fee-extra" id="feeExtraCard">
+          <div style="font-weight:800;color:#0b4b54;margin-bottom:4px;">اضافه حق‌التدریس</div>
+          <div class="fee-hint" style="margin-bottom:10px;">مبلغِ اضافه را بنویسید، دپارتمان را انتخاب کنید و مدرسینی را که شامل این مبلغ می‌شوند تیک بزنید. دلیل اضافه‌شدن اجباری است و همراه مبلغ در برگه‌ی حق‌التدریس می‌آید. مبلغ برای هر مدرسِ انتخاب‌شده جدا اضافه می‌شود.</div>
+          <div class="fx-row">
+            <div><label class="fx-l" for="fxAmount">مبلغ اضافه (تومان) برای هر مدرس</label><input type="text" id="fxAmount" inputmode="numeric" autocomplete="off" placeholder="مثلاً ۵۰۰,۰۰۰"></div>
+            <div><label class="fx-l" for="fxDept">دپارتمان</label><select id="fxDept" style="width:100%;"></select></div>
+          </div>
+          <div style="margin-bottom:10px;"><label class="fx-l">مدرسین شامل این مبلغ</label><div class="fx-teachers" id="fxTeachers"><span style="font-size:12.5px;color:#7a8a8a;">ابتدا دپارتمان را انتخاب کنید.</span></div></div>
+          <div style="margin-bottom:10px;"><label class="fx-l" for="fxReason">دلیل اضافه‌شدن این مبلغ (اجباری)</label><textarea id="fxReason" maxlength="500" placeholder="مثلاً: جبران ساعت‌های اضافه‌ی کارگاه آخر هفته"></textarea></div>
+          <button class="btn-ghost" id="fxAdd" type="button">افزودن به فهرست</button>
+          <div id="fxList"></div>
+        </div>
         <div class="fee-actions"><button class="btn-primary" id="feeCalc" type="button">محاسبه حق‌التدریس</button></div>
         <div id="feeResult"></div>
       </div>
@@ -11399,7 +11421,7 @@
   function feeLoad(termId){
     feeShowEmpty('در حال دریافت مدرسین…');
     feeApi(`fee-sheet/?branch=${encodeURIComponent(pickedFinanceBranch)}&term=${termId}`).then(d => {
-      FEE = { branch: d.branch, term: d.term, teachers: d.teachers, selected: new Set(d.teachers.map(t => t.id)), overrides: {}, notes: {} };
+      FEE = { branch: d.branch, term: d.term, teachers: d.teachers, selected: new Set(d.teachers.map(t => t.id)), overrides: {}, notes: {}, extras: d.extras || [] };
       d.teachers.forEach(t => { t.classes.forEach(c => { if(c.manual_hours !== null && c.manual_hours !== undefined) FEE.overrides[c.id] = c.manual_hours; }); if(t.note) FEE.notes[t.id] = t.note; });
       document.getElementById('feeBar').classList.remove('hide');
       document.getElementById('feeBranchName').textContent = FEE.branch;
@@ -11410,6 +11432,7 @@
       document.getElementById('feeEmpty').classList.add('hide');
       document.getElementById('feeContent').classList.remove('hide');
       feeRender();
+      feeExtraInit();
     }).catch(err => { feeShowEmpty(err.message); document.getElementById('feeBar').classList.remove('hide'); });
   }
   const feeClassHours = c => (FEE.overrides[c.id] !== undefined ? Number(FEE.overrides[c.id]) : c.auto_hours);
@@ -11465,13 +11488,55 @@
   const feeRateEl = document.getElementById('feeRate');
   feeRateEl.addEventListener('input', e => finFormatMoneyInput(feeRateEl, e));
 
+  // ---- اضافه حق‌التدریس: مبلغ + دپارتمان + مدرسین + دلیل (اجباری) ----
+  const fxAmountEl = document.getElementById('fxAmount');
+  fxAmountEl.addEventListener('input', e => finFormatMoneyInput(fxAmountEl, e));
+  const fxDeptTeachers = dept => FEE.teachers.filter(t => t.classes.some(c => (c.department || '') === dept));
+  function feeExtraInit(){
+    const depts = [...new Set(FEE.teachers.flatMap(t => t.classes.map(c => c.department || '')).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fa'));
+    document.getElementById('fxDept').innerHTML = '<option value="">— انتخاب دپارتمان —</option>' + depts.map(x => `<option>${escFb(x)}</option>`).join('');
+    document.getElementById('fxTeachers').innerHTML = '<span style="font-size:12.5px;color:#7a8a8a;">ابتدا دپارتمان را انتخاب کنید.</span>';
+    finSetMoney(fxAmountEl, ''); document.getElementById('fxReason').value = '';
+    feeExtraList();
+  }
+  function feeExtraList(){
+    const name = id => { const t = FEE.teachers.find(x => x.id === id); return t ? t.name : '—'; };
+    document.getElementById('fxList').innerHTML = FEE.extras.map((e, i) => `
+      <div class="fx-item"><button type="button" class="fx-x" data-fx-del="${i}">حذف</button>
+        <b>${finNum(e.amount)} تومان</b> برای هر مدرس — دپارتمان ${escFb(e.department)}<br>
+        مدرسین: ${e.teachers.map(id => escFb(name(id))).join('، ')}<br>
+        <span style="color:#5b6d6d;">دلیل: ${escFb(e.reason)}</span></div>`).join('');
+  }
+  document.getElementById('fxDept').addEventListener('change', e => {
+    const ts = e.target.value ? fxDeptTeachers(e.target.value) : [];
+    document.getElementById('fxTeachers').innerHTML = ts.length
+      ? ts.map(t => `<label><input type="checkbox" value="${t.id}">${escFb(t.name)}</label>`).join('')
+      : '<span style="font-size:12.5px;color:#7a8a8a;">ابتدا دپارتمان را انتخاب کنید.</span>';
+  });
+  document.getElementById('fxAdd').addEventListener('click', () => {
+    const amount = Number(finRaw(fxAmountEl) || 0), dept = document.getElementById('fxDept').value,
+          reason = document.getElementById('fxReason').value.trim(),
+          ids = [...document.querySelectorAll('#fxTeachers input:checked')].map(i => Number(i.value));
+    if(!amount){ showToast('مبلغ اضافه را (به تومان) وارد کنید'); fxAmountEl.focus(); return; }
+    if(!dept){ showToast('دپارتمان را انتخاب کنید'); return; }
+    if(!ids.length){ showToast('حداقل یک مدرس را انتخاب کنید'); return; }
+    if(!reason){ showToast('دلیل اضافه‌شدن این مبلغ را بنویسید'); document.getElementById('fxReason').focus(); return; }
+    FEE.extras.push({ amount, department: dept, teachers: ids, reason });
+    feeExtraInit();
+    showToast('به فهرست اضافه شد؛ برای اعمال، «محاسبه حق‌التدریس» را بزنید');
+  });
+  document.getElementById('fxList').addEventListener('click', e => {
+    const b = e.target.closest('[data-fx-del]'); if(!b) return;
+    FEE.extras.splice(Number(b.dataset.fxDel), 1); feeExtraList();
+  });
+
   // ---- محاسبه ----
   document.getElementById('feeCalc').addEventListener('click', () => {
     const rate = Number(finRaw(feeRateEl) || 0);
     if(!rate){ showToast('هزینه‌ی حق‌التدریس هر ساعت را (به تومان) وارد کنید'); feeRateEl.focus(); return; }
     if(!FEE.selected.size){ showToast('حداقل یک مدرس را انتخاب کنید'); return; }
     const btn = document.getElementById('feeCalc'); btn.disabled = true;
-    feeApi('fee-sheet/', 'POST', { branch: FEE.branch, term: FEE.term.id, rate, overrides: FEE.overrides, notes: FEE.notes, teachers: [...FEE.selected] })
+    feeApi('fee-sheet/', 'POST', { branch: FEE.branch, term: FEE.term.id, rate, overrides: FEE.overrides, notes: FEE.notes, extras: FEE.extras, teachers: [...FEE.selected] })
       .then(d => { FEE.result = d; feeShowResult(d); showToast('حق‌التدریس محاسبه شد'); })
       .catch(err => showToast(err.message)).then(() => { btn.disabled = false; });
   });
@@ -11504,7 +11569,7 @@
     const emblem = (getComputedStyle(document.querySelector('.admin-header .logo-emblem') || document.body).backgroundImage || 'none').replace(/"/g, "'");
     const trs = d.rows.map((t, i) => `<tr><td>${toPersianDigits(i + 1)}</td><td class="l"><b>${escFb(t.name)}</b><span class="fp-small">شماره موبایل: ${t.phone ? toPersianDigits(escFb(t.phone)) : '—'}</span><span class="fp-small">${t.iban ? 'شماره شبا: <span dir="ltr" style="unicode-bidi:isolate;">' + escFb(t.iban) + '</span>' + (t.iban_bank ? ' (' + escFb(t.iban_bank) + ')' : '') : 'شماره شبا ثبت نشده'}</span></td>
       <td class="l">${t.classes.map(c => `${escFb(c.name)} <span class="fp-small">(${escFb(c.type)}${c.lesson && c.lesson !== c.name ? ' — درس ' + escFb(c.lesson) : ''} — ${finNum(c.sessions_held)} جلسه — ${feeH(feeClassHoursOf(c))} ساعت${FEE.overrides[c.id] !== undefined ? '، اصلاح دستی' : ''})</span>`).join('<br>')}</td>
-      <td>${feeH(t.hours)}<span class="fp-small">حضوری ${feeH(t.hours_inperson)} · مجازی ${feeH(t.hours_virtual)}</span></td><td>${finNum(d.rate)}</td><td><b>${finNum(t.amount)}</b></td><td class="l">${escFb(t.note || '')}</td></tr>`).join('');
+      <td>${feeH(t.hours)}<span class="fp-small">حضوری ${feeH(t.hours_inperson)} · مجازی ${feeH(t.hours_virtual)}</span></td><td>${finNum(d.rate)}</td><td><b>${finNum(t.amount)}</b>${t.extra_total ? `<span class="fp-small">پایه ${finNum(t.base_amount)} + اضافه ${finNum(t.extra_total)}</span>` : ''}</td><td class="l">${escFb(t.note || '')}${(t.extras || []).map(x => `<span class="fp-small" style="color:#7a5b10;">اضافه حق‌التدریس: ${finNum(x.amount)} تومان (${escFb(x.department)}) — دلیل: ${escFb(x.reason)}</span>`).join('')}</td></tr>`).join('');
     return `<div class="fp"><div class="fp-head"><div class="fp-logo" style="background-image:${emblem}"></div>
         <div class="fp-org">خانه کارگر${FEE.branch ? ' — شعبه‌ی ' + escFb(d.branch) : ''}</div>
         <div class="fp-title">سربرگ حق‌التدریس</div>
@@ -11512,7 +11577,7 @@
       <div class="fp-meta"><span>تاریخ تنظیم: ${feeToday()}</span><span>نرخ هر ساعت تدریس: ${finNum(d.rate)} تومان</span></div>
       <table class="fp-tbl"><thead><tr><th style="width:30px">ردیف</th><th>نام مدرس</th><th>کلاس‌ها</th><th>ساعت تدریس</th><th>نرخ هر ساعت (تومان)</th><th>مبلغ (تومان)</th><th style="width:22%">توضیحات</th></tr></thead>
       <tbody>${trs}</tbody>
-      <tfoot><tr><td colspan="3">جمع کل</td><td>${feeH(d.total_hours)}<span class="fp-small">حضوری ${feeH(d.hours_inperson)} · مجازی ${feeH(d.hours_virtual)}</span></td><td>—</td><td>${finNum(d.total_amount)}</td><td></td></tr></tfoot></table>
+      <tfoot><tr><td colspan="3">جمع کل</td><td>${feeH(d.total_hours)}<span class="fp-small">حضوری ${feeH(d.hours_inperson)} · مجازی ${feeH(d.hours_virtual)}</span></td><td>—</td><td>${finNum(d.total_amount)}${d.total_extra ? `<span class="fp-small">شامل ${finNum(d.total_extra)} اضافه</span>` : ''}</td><td></td></tr></tfoot></table>
       <div class="fp-words">مبلغ نهایی به حروف: ${feeWords(d.total_amount)} تومان</div>
       <div class="fp-meta" style="margin:4px 0 0;"><span>تعداد دانش‌پژوهان کلاس‌های مدرسین: ${finNum(d.students)} نفر</span><span>سرانه‌ی آموزشی هر دانش‌پژوه: ${d.per_capita == null ? '—' : finNum(d.per_capita) + ' تومان'}</span></div>
       <div class="fp-sign"><div>دبیر اجرایی<small>نام و امضا</small></div><div>مدیر کل<small>نام و امضا</small></div>
@@ -11552,20 +11617,21 @@
       ['تاریخ تنظیم', finTodayJalali()],
       ['نرخ هر ساعت تدریس (تومان)', Number(d.rate)],
       [],
-      ['ردیف', 'نام مدرس', 'شماره موبایل', 'شماره شبا', 'بانک', 'کلاس‌ها', 'ساعت حضوری', 'ساعت مجازی', 'جمع ساعت تدریس', 'نرخ هر ساعت (تومان)', 'مبلغ (تومان)', 'توضیحات'],
+      ['ردیف', 'نام مدرس', 'شماره موبایل', 'شماره شبا', 'بانک', 'کلاس‌ها', 'ساعت حضوری', 'ساعت مجازی', 'جمع ساعت تدریس', 'نرخ هر ساعت (تومان)', 'اضافه حق‌التدریس (تومان)', 'مبلغ نهایی (تومان)', 'توضیحات', 'دلیل اضافه حق‌التدریس'],
     ];
     d.rows.forEach((t, i) => aoa.push([
       i + 1, t.name, t.phone || '', t.iban || '', t.iban_bank || '',
       t.classes.map(c => `${c.name} (${c.type}، ${c.sessions_held} جلسه، ${feeClassHoursOf(c)} ساعت)`).join('\n'),
-      Number(t.hours_inperson || 0), Number(t.hours_virtual || 0), Number(t.hours), Number(d.rate), Number(t.amount), t.note || '',
+      Number(t.hours_inperson || 0), Number(t.hours_virtual || 0), Number(t.hours), Number(d.rate), Number(t.extra_total || 0), Number(t.amount), t.note || '',
+      (t.extras || []).map(x => `${x.amount} تومان (${x.department}): ${x.reason}`).join('\n'),
     ]));
-    aoa.push(['', 'جمع کل', '', '', '', '', Number(d.hours_inperson || 0), Number(d.hours_virtual || 0), Number(d.total_hours), '', Number(d.total_amount), '']);
+    aoa.push(['', 'جمع کل', '', '', '', '', Number(d.hours_inperson || 0), Number(d.hours_virtual || 0), Number(d.total_hours), '', Number(d.total_extra || 0), Number(d.total_amount), '', '']);
     aoa.push([]);
     aoa.push(['مبلغ نهایی به حروف', feeWords(d.total_amount) + ' تومان']);
     aoa.push(['تعداد دانش‌پژوهان کلاس‌های مدرسین', Number(d.students)]);
     aoa.push(['سرانه‌ی آموزشی هر دانش‌پژوه (تومان)', d.per_capita == null ? '—' : Number(d.per_capita)]);
     const ws = XLSX.utils.aoa_to_sheet(aoa);
-    ws['!cols'] = [6, 26, 15, 30, 14, 52, 12, 12, 14, 16, 16, 30].map(w => ({ wch: w }));
+    ws['!cols'] = [6, 26, 15, 30, 14, 52, 12, 12, 14, 16, 18, 16, 30, 40].map(w => ({ wch: w }));
     XLSX.utils.book_append_sheet(wb, ws, 'سربرگ حق‌التدریس');
     // برگه‌ی دوم: ریز کلاس‌ها (هر کلاس یک سطر)
     const det = [['نام مدرس', 'نام کلاس', 'نوع', 'درس', 'تعداد جلسات برگزارشده', 'ساعت تدریس', 'اصلاح دستی']];

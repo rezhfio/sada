@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .iban import bank_of
-from .models import AttendanceMark, Branch, Class, Employee, Enrollment, FeeSheet, Lesson
+from .models import AttendanceMark, Branch, Class, Department, Employee, Enrollment, FeeSheet, Lesson
 from .permissions import same_branch
 
 
@@ -62,8 +62,10 @@ def build(db: Session, branch, term, sheet):
         held, sh, auto = auto_hours(db, c)
         manual = overrides.get(str(c.id))
         lesson = db.get(Lesson, c.lesson_id) if c.lesson_id else None
+        dept = db.get(Department, c.department_id) if c.department_id else None
         row = {
             'id': c.id, 'name': c.name, 'lesson': lesson.name if lesson else '',
+            'department': dept.name if dept else '',
             'sessions_held': held, 'session_hours': sh, 'auto_hours': auto,
             'manual_hours': manual, 'hours': float(manual) if manual is not None else auto,
             'no_attendance': held == 0,
