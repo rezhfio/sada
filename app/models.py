@@ -480,6 +480,8 @@ class Question(Base):
     options: Mapped[Any] = mapped_column(JSON, nullable=False, default=list, info={'label': 'گزینه\u200cها', 'pos': 3})
     created_at: Mapped[datetime.datetime] = mapped_column(DateTime, nullable=False, default=_now, info={'label': 'created at', 'pos': 4, 'auto': True})
     lesson_id: Mapped[int] = mapped_column(ForeignKey('class_management_lesson.id', ondelete='CASCADE'), nullable=False, info={'label': 'درس', 'pos': 1})
+    # سؤال غیرفعال در بانک می‌ماند ولی در آزمون‌ها نمی‌آید
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=sa_true(), info={'label': 'فعال', 'pos': 5})
 
 
 

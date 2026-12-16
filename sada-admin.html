@@ -963,7 +963,9 @@
   .time-spinner-btn:hover{background:var(--teal);border-color:var(--teal);}
   .time-spinner-btn:hover svg{stroke:#fff;}
   .time-spinner-btn svg{width:14px;height:14px;stroke:#33474a;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;}
-  .time-spinner-value{font-size:19px;font-weight:700;color:var(--teal-dark);width:32px;text-align:center;}
+  .time-spinner-value{font-family:inherit;font-size:19px;font-weight:700;color:var(--teal-dark);width:42px;height:34px;padding:0;text-align:center;background:transparent;border:1px solid transparent;border-radius:8px;cursor:text;transition:.15s;}
+  .time-spinner-value:hover{border-color:#cfdcdc;background:#fff;}
+  .time-spinner-value:focus{outline:none;border-color:var(--teal);background:#fff;box-shadow:0 0 0 3px rgba(29,122,122,.15);}
   .time-spinner-colon{font-size:19px;font-weight:700;color:var(--teal-dark);}
   .field label{display:block;font-size:12.5px;color:#33474a;margin-bottom:6px;font-weight:600;}
   .field label .req-star{color:#c0392b;margin-inline-start:2px;}
@@ -1230,6 +1232,10 @@
   .perm-branches.is-open .perm-branches-body, .perm-branches.is-searching .perm-branches-body{display:block;}
   .perm-branches-hint{font-size:12px;color:#5c6f72;line-height:1.9;margin:0 0 8px;}
   .perm-branches .dept-branch-checklist{background:#fff;max-height:180px;}
+  /* سؤال غیرفعال: در بانک می‌ماند ولی در آزمون‌ها نمی‌آید */
+  tr.qb-inactive td{color:#8a9a9a;background:#f6f8f8;}
+  tr.qb-inactive td:nth-child(2){text-decoration:none;}
+  .qb-badge{display:inline-block;margin-inline-start:8px;padding:2px 9px;border-radius:999px;background:#fdeceb;color:#b0452f;font-size:11px;font-weight:700;vertical-align:middle;}
   .perm-toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;}
   .perm-toolbar input{flex:1;min-width:180px;padding:9px 12px;border:1px solid #dfe6e6;border-radius:10px;font-family:inherit;font-size:12.5px;}
   .perm-toolbar button{padding:8px 12px;font-size:12px;}
@@ -2434,7 +2440,7 @@
                   <button class="time-spinner-btn" data-prefix="ci_start" data-unit="minute" data-dir="1" type="button">
                     <svg viewBox="0 0 24 24"><polyline points="18 15 12 9 6 15"></polyline></svg>
                   </button>
-                  <div class="time-spinner-value" id="ci_start_minute">۰۰</div>
+                  <input type="text" class="time-spinner-value" id="ci_start_minute" data-prefix="ci_start" data-unit="minute" inputmode="numeric" autocomplete="off" value="۰۰" title="برای تایپ مستقیم روی عدد بزنید" aria-label="دقیقه">
                   <button class="time-spinner-btn" data-prefix="ci_start" data-unit="minute" data-dir="-1" type="button">
                     <svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"></polyline></svg>
                   </button>
@@ -2445,7 +2451,7 @@
                   <button class="time-spinner-btn" data-prefix="ci_start" data-unit="hour" data-dir="1" type="button">
                     <svg viewBox="0 0 24 24"><polyline points="18 15 12 9 6 15"></polyline></svg>
                   </button>
-                  <div class="time-spinner-value" id="ci_start_hour">۰۰</div>
+                  <input type="text" class="time-spinner-value" id="ci_start_hour" data-prefix="ci_start" data-unit="hour" inputmode="numeric" autocomplete="off" value="۰۰" title="برای تایپ مستقیم روی عدد بزنید" aria-label="ساعت">
                   <button class="time-spinner-btn" data-prefix="ci_start" data-unit="hour" data-dir="-1" type="button">
                     <svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"></polyline></svg>
                   </button>
@@ -2460,7 +2466,7 @@
                   <button class="time-spinner-btn" data-prefix="ci_entry" data-unit="minute" data-dir="1" type="button">
                     <svg viewBox="0 0 24 24"><polyline points="18 15 12 9 6 15"></polyline></svg>
                   </button>
-                  <div class="time-spinner-value" id="ci_entry_minute">۰۰</div>
+                  <input type="text" class="time-spinner-value" id="ci_entry_minute" data-prefix="ci_entry" data-unit="minute" inputmode="numeric" autocomplete="off" value="۰۰" title="برای تایپ مستقیم روی عدد بزنید" aria-label="دقیقه">
                   <button class="time-spinner-btn" data-prefix="ci_entry" data-unit="minute" data-dir="-1" type="button">
                     <svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"></polyline></svg>
                   </button>
@@ -2471,7 +2477,7 @@
                   <button class="time-spinner-btn" data-prefix="ci_entry" data-unit="hour" data-dir="1" type="button">
                     <svg viewBox="0 0 24 24"><polyline points="18 15 12 9 6 15"></polyline></svg>
                   </button>
-                  <div class="time-spinner-value" id="ci_entry_hour">۰۰</div>
+                  <input type="text" class="time-spinner-value" id="ci_entry_hour" data-prefix="ci_entry" data-unit="hour" inputmode="numeric" autocomplete="off" value="۰۰" title="برای تایپ مستقیم روی عدد بزنید" aria-label="ساعت">
                   <button class="time-spinner-btn" data-prefix="ci_entry" data-unit="hour" data-dir="-1" type="button">
                     <svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"></polyline></svg>
                   </button>
@@ -4333,7 +4339,7 @@
                   <button class="time-spinner-btn" data-prefix="f_class_start" data-unit="minute" data-dir="1" type="button">
                     <svg viewBox="0 0 24 24"><polyline points="18 15 12 9 6 15"></polyline></svg>
                   </button>
-                  <div class="time-spinner-value" id="f_class_start_minute">۰۰</div>
+                  <input type="text" class="time-spinner-value" id="f_class_start_minute" data-prefix="f_class_start" data-unit="minute" inputmode="numeric" autocomplete="off" value="۰۰" title="برای تایپ مستقیم روی عدد بزنید" aria-label="دقیقه">
                   <button class="time-spinner-btn" data-prefix="f_class_start" data-unit="minute" data-dir="-1" type="button">
                     <svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"></polyline></svg>
                   </button>
@@ -4344,7 +4350,7 @@
                   <button class="time-spinner-btn" data-prefix="f_class_start" data-unit="hour" data-dir="1" type="button">
                     <svg viewBox="0 0 24 24"><polyline points="18 15 12 9 6 15"></polyline></svg>
                   </button>
-                  <div class="time-spinner-value" id="f_class_start_hour">۰۰</div>
+                  <input type="text" class="time-spinner-value" id="f_class_start_hour" data-prefix="f_class_start" data-unit="hour" inputmode="numeric" autocomplete="off" value="۰۰" title="برای تایپ مستقیم روی عدد بزنید" aria-label="ساعت">
                   <button class="time-spinner-btn" data-prefix="f_class_start" data-unit="hour" data-dir="-1" type="button">
                     <svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"></polyline></svg>
                   </button>
@@ -4359,7 +4365,7 @@
                   <button class="time-spinner-btn" data-prefix="f_class_entry" data-unit="minute" data-dir="1" type="button">
                     <svg viewBox="0 0 24 24"><polyline points="18 15 12 9 6 15"></polyline></svg>
                   </button>
-                  <div class="time-spinner-value" id="f_class_entry_minute">۰۰</div>
+                  <input type="text" class="time-spinner-value" id="f_class_entry_minute" data-prefix="f_class_entry" data-unit="minute" inputmode="numeric" autocomplete="off" value="۰۰" title="برای تایپ مستقیم روی عدد بزنید" aria-label="دقیقه">
                   <button class="time-spinner-btn" data-prefix="f_class_entry" data-unit="minute" data-dir="-1" type="button">
                     <svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"></polyline></svg>
                   </button>
@@ -4370,7 +4376,7 @@
                   <button class="time-spinner-btn" data-prefix="f_class_entry" data-unit="hour" data-dir="1" type="button">
                     <svg viewBox="0 0 24 24"><polyline points="18 15 12 9 6 15"></polyline></svg>
                   </button>
-                  <div class="time-spinner-value" id="f_class_entry_hour">۰۰</div>
+                  <input type="text" class="time-spinner-value" id="f_class_entry_hour" data-prefix="f_class_entry" data-unit="hour" inputmode="numeric" autocomplete="off" value="۰۰" title="برای تایپ مستقیم روی عدد بزنید" aria-label="ساعت">
                   <button class="time-spinner-btn" data-prefix="f_class_entry" data-unit="hour" data-dir="-1" type="button">
                     <svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"></polyline></svg>
                   </button>
@@ -5202,7 +5208,7 @@
 </div>
 
 <script>
-  // ---- اسپینر ساعت (مثل ساعت گوشی؛ به‌جای تایپ دستی) ----
+  // ---- اسپینر ساعت (مثل ساعت گوشی؛ هم با فلش‌ها و هم با تایپ مستقیم) ----
   const timeSpinnerState = {};
   function setTimeSpinner(prefix, hour, minute){
     const h = ((Math.round(hour) % 24) + 24) % 24;
@@ -5210,8 +5216,8 @@
     timeSpinnerState[prefix] = { hour: h, minute: m };
     const hourEl = document.getElementById(prefix + '_hour');
     const minuteEl = document.getElementById(prefix + '_minute');
-    if(hourEl) hourEl.textContent = toPersianDigits(String(h).padStart(2, '0'));
-    if(minuteEl) minuteEl.textContent = toPersianDigits(String(m).padStart(2, '0'));
+    if(hourEl) hourEl.value = toPersianDigits(String(h).padStart(2, '0'));
+    if(minuteEl) minuteEl.value = toPersianDigits(String(m).padStart(2, '0'));
   }
   function getTimeSpinnerValue(prefix){
     const st = timeSpinnerState[prefix] || { hour: 0, minute: 0 };
@@ -5241,6 +5247,58 @@
     if(unit === 'hour') setTimeSpinner(prefix, st.hour + dir, st.minute);
     else setTimeSpinner(prefix, st.hour, st.minute + dir);
   });
+  // تایپ مستقیم: روی عدد بزنید و بنویسید (فارسی یا انگلیسی). با ۲ رقم (یا رقمی که نمی‌تواند ادامه داشته باشد) خودکار می‌رود خانه‌ی بعد؛
+  // فلش‌های بالا/پایین صفحه‌کلید هم کار می‌کنند. عدد بزرگ‌تر از حد مجاز به بیشترین مقدار می‌رسد (ساعت ۲۳، دقیقه ۵۹).
+  (function(){
+    const toLatin = t => String(t).replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+    function commit(inp){
+      const prefix = inp.dataset.prefix, isHour = inp.dataset.unit === 'hour';
+      const st = timeSpinnerState[prefix] || { hour: 8, minute: 0 };
+      const raw = toLatin(inp.value).replace(/\D/g, '');
+      if(raw === ''){ setTimeSpinner(prefix, st.hour, st.minute); return; }   // خالی: به مقدار قبلی برمی‌گردد
+      const v = Math.min(parseInt(raw, 10), isHour ? 23 : 59);
+      if(isHour) setTimeSpinner(prefix, v, st.minute); else setTimeSpinner(prefix, st.hour, v);
+    }
+    document.addEventListener('focusin', e => {
+      const inp = e.target;
+      if(!inp.classList || !inp.classList.contains('time-spinner-value')) return;
+      inp.select();   // کل عدد انتخاب می‌شود تا تایپ جایگزینش شود
+    });
+    // با اولین کلیک، انتخابِ کل عدد حفظ شود (مرورگر معمولاً بعد از کلیک مکان‌نما می‌گذارد و انتخاب را می‌پرد)
+    let wasFocused = false;
+    document.addEventListener('mousedown', e => { wasFocused = e.target === document.activeElement; }, true);
+    document.addEventListener('mouseup', e => {
+      if(e.target.classList && e.target.classList.contains('time-spinner-value') && !wasFocused) e.preventDefault();
+    });
+    document.addEventListener('input', e => {
+      const inp = e.target;
+      if(!inp.classList || !inp.classList.contains('time-spinner-value')) return;
+      let digits = toLatin(inp.value).replace(/\D/g, '');
+      if(digits.length > 2 && e.data) digits = toLatin(e.data).replace(/\D/g, '').slice(-1);   // وسط عدد کلیک شده: رقم تازه جایگزین می‌شود
+      digits = digits.slice(0, 2);
+      inp.value = toPersianDigits(digits);
+      const isHour = inp.dataset.unit === 'hour';
+      // رقم اول که نمی‌تواند شروعِ عددِ دو رقمی باشد (ساعت: ۳ تا ۹ ، دقیقه: ۶ تا ۹) یا دو رقم کامل
+      if(digits.length === 2 || (digits.length === 1 && parseInt(digits, 10) > (isHour ? 2 : 5))){
+        commit(inp);
+        // بعد از ساعت می‌رود سراغ دقیقه‌ی همان بلوک (در صفحه‌ی راست‌به‌چپ، دقیقه کنار ساعت است)
+        if(isHour){ const nxt = document.getElementById(inp.dataset.prefix + '_minute'); if(nxt) nxt.focus(); } else inp.select();
+      }
+    });
+    document.addEventListener('focusout', e => { if(e.target.classList && e.target.classList.contains('time-spinner-value')) commit(e.target); });
+    document.addEventListener('keydown', e => {
+      const inp = e.target;
+      if(!inp.classList || !inp.classList.contains('time-spinner-value')) return;
+      if(e.key === 'Enter'){ e.preventDefault(); inp.blur(); return; }
+      if(e.key === 'Escape'){ e.stopPropagation(); const st = timeSpinnerState[inp.dataset.prefix]; if(st) setTimeSpinner(inp.dataset.prefix, st.hour, st.minute); inp.blur(); return; }
+      if(e.key === 'ArrowUp' || e.key === 'ArrowDown'){
+        e.preventDefault(); commit(inp);
+        const dir = e.key === 'ArrowUp' ? 1 : -1, st = timeSpinnerState[inp.dataset.prefix] || { hour: 8, minute: 0 };
+        if(inp.dataset.unit === 'hour') setTimeSpinner(inp.dataset.prefix, st.hour + dir, st.minute); else setTimeSpinner(inp.dataset.prefix, st.hour, st.minute + dir);
+        inp.select();
+      }
+    });
+  })();
   setTimeSpinner('ci_start', 8, 0);
   setTimeSpinner('ci_entry', 10, 0);
   setTimeSpinner('f_class_start', 8, 0);
@@ -10154,7 +10212,7 @@
         .then(res => res.ok ? res.json() : [])
         .then(list => {
           const cell = document.getElementById(`qbCount_${l.id}`);
-          if(cell) cell.textContent = toPersianDigits((list || []).length);
+          if(cell){ const off = (list || []).filter(x => x.is_active === false).length; cell.textContent = toPersianDigits((list || []).length) + (off ? ` (${toPersianDigits(off)} غیرفعال)` : ''); }
         })
         .catch(() => {});
     });
@@ -10186,12 +10244,13 @@
       return;
     }
     body.innerHTML = QB_QUESTIONS.map((q, i) => `
-      <tr data-id="${q.id}">
+      <tr data-id="${q.id}"${q.is_active === false ? ' class="qb-inactive"' : ''}>
         <td>${toPersianDigits(i + 1)}</td>
-        <td style="text-align:right;">${q.text}</td>
+        <td style="text-align:right;">${q.text}${q.is_active === false ? '<span class="qb-badge">غیرفعال</span>' : ''}</td>
         <td>${toPersianDigits(q.options.length)} گزینه</td>
         <td class="row-actions">
           <div class="icon-btn question-edit-btn" title="ویرایش"><svg viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg></div>
+          <div class="icon-btn question-toggle-btn" title="${q.is_active === false ? 'فعال کردن (دوباره در آزمون‌ها می‌آید)' : 'غیرفعال کردن (در بانک می‌ماند ولی در آزمون‌ها نمی‌آید)'}">${q.is_active === false ? '<svg viewBox="0 0 24 24"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>' : '<svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>'}</div>
           <div class="icon-btn danger question-delete-btn" title="حذف"><svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg></div>
         </td>
       </tr>
@@ -10199,6 +10258,9 @@
 
     body.querySelectorAll('.question-edit-btn').forEach(btn => {
       btn.addEventListener('click', () => openEditQuestion(Number(btn.closest('tr').dataset.id)));
+    });
+    body.querySelectorAll('.question-toggle-btn').forEach(btn => {
+      btn.addEventListener('click', () => toggleQuestionActive(Number(btn.closest('tr').dataset.id)));
     });
     body.querySelectorAll('.question-delete-btn').forEach(btn => {
       btn.addEventListener('click', () => deleteQuestion(Number(btn.closest('tr').dataset.id)));
@@ -10423,6 +10485,19 @@
     questionOverlay.classList.add('open');
   }
   function closeQuestionModal(){ questionOverlay.classList.remove('open'); }
+  function toggleQuestionActive(id){
+    const item = QB_QUESTIONS.find(x => x.id === id);
+    if(!item) return;
+    const makeActive = item.is_active === false;
+    fetch(`${API_BASE_URL}/classmgmt/questions/${id}/`, {
+      method: 'PATCH', credentials: 'include',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken') || '' },
+      body: JSON.stringify({ is_active: makeActive }),
+    })
+      .then(async res => { if(!res.ok){ const d = await res.json().catch(() => ({})); throw new Error(Object.values(d)[0] || 'خطا'); } })
+      .then(() => { showToast(makeActive ? 'سؤال فعال شد و دوباره در آزمون‌ها می‌آید' : 'سؤال غیرفعال شد؛ در بانک می‌ماند ولی در آزمون‌ها نمی‌آید'); loadQbQuestions(); })
+      .catch(err => showToast(err.message || 'خطا در تغییر وضعیت سؤال'));
+  }
   function deleteQuestion(id){
     if(!confirm('آیا از حذف این سؤال مطمئن هستید؟')) return;
     fetch(`${API_BASE_URL}/classmgmt/questions/${id}/`, {

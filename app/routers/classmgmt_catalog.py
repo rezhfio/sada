@@ -361,7 +361,7 @@ def my_lessons_not_allowed(request: Request, p: Principal = Depends(require_staf
 def question_out(db: Session, q: Question):
     lesson = db.get(Lesson, q.lesson_id)
     return {'id': q.id, 'lesson': q.lesson_id, 'lesson_name': lesson.name if lesson else '', 'text': q.text,
-            'options': q.options, 'created_at': iso(q.created_at)}
+            'options': q.options, 'is_active': bool(q.is_active), 'created_at': iso(q.created_at)}
 
 
 def _teacher_lesson_ids(db, p):
@@ -426,6 +426,7 @@ def _validate_question(db, body: Body, partial=False):
     v = Validator(body, partial)
     vfields.pk(v, 'lesson', db, Lesson)
     v.char('text')
+    vfields.boolean(v, 'is_active')          # فعال/غیرفعال؛ ارسال‌نشده = بدون تغییر (سؤال تازه: فعال)
     # options: اگر ارسال نشود پیش‌فرض (لیست خالی) است؛ اگر ارسال شود اعتبارسنجی می‌شود
     if 'options' in body.data:
         if body.data['options'] is None:

@@ -28,8 +28,8 @@ def valid_options(q: Question):
 
 
 def usable_questions(db: Session, lesson: Lesson):
-    """سؤال‌های قابل‌استفاده‌ی بانکِ یک درس (فقط سؤال‌های سالم)."""
-    return [q for q in db.scalars(select(Question).where(Question.lesson_id == lesson.id))
+    """سؤال‌های قابل‌استفاده‌ی بانکِ یک درس (فقط سؤال‌های سالمِ فعال؛ سؤال غیرفعال در آزمون نمی‌آید)."""
+    return [q for q in db.scalars(select(Question).where(Question.lesson_id == lesson.id, Question.is_active.is_(True)))
             if valid_options(q) is not None]
 
 
