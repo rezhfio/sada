@@ -2331,11 +2331,12 @@
         </button>
       </div>
       <div class="page-title">حضور و غیاب آنلاین</div>
-      <div class="page-sub">شعبه، سال و دوره را انتخاب کنید؛ سپس برای هر کلاس حضور دانش‌پژوهان را به‌ازای هر جلسه ثبت کنید.</div>
+      <div class="page-sub">شعبه، سال و دوره را انتخاب کنید و در صورت نیاز کلاس‌ها را به یک دپارتمان محدود کنید؛ سپس برای هر کلاس حضور دانش‌پژوهان را به‌ازای هر جلسه ثبت کنید.</div>
       <div style="display:flex;gap:12px;flex-wrap:wrap;margin:0 0 14px;">
         <div class="field" id="attBranchField" style="min-width:200px;"><label>شعبه</label><select id="attBranchSel"></select></div>
         <div class="field" style="min-width:140px;"><label>سال</label><select id="attYearSel"></select></div>
         <div class="field" style="min-width:140px;"><label>دوره</label><select id="attTermSel"></select></div>
+        <div class="field" style="min-width:200px;"><label>دپارتمان</label><select id="attDeptSel"><option value="">همه‌ی دپارتمان‌ها</option></select></div>
       </div>
       <div class="table-wrap">
         <table class="hr-table">
@@ -14706,6 +14707,13 @@
     const list = y ? TERMS.filter(t => t.year === y).sort((a, b) => a.order - b.order) : [];
     $('attTermSel').innerHTML = '<option value="">همه‌ی دوره‌ها</option>' + list.map(t => `<option value="${t.id}">دوره ${fa(String(t.order).padStart(2, '0'))}</option>`).join('');
   }
+  // دپارتمان‌ها از خودِ کلاس‌های بارگذاری‌شده ساخته می‌شوند (فقط دپارتمان‌هایی که در این شعبه/دوره کلاس دارند)
+  function fillDepts(list){
+    const sel = $('attDeptSel'), keep = sel.value;
+    const deps = [...new Set(list.map(c => c.department_name).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fa'));
+    sel.innerHTML = '<option value="">همه‌ی دپارتمان‌ها</option>' + deps.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
+    sel.value = deps.includes(keep) ? keep : '';
+  }
   function loadClasses(){
     const body = $('attClassBody');
     if(!opCan('edu.attendance')) return;
@@ -14714,8 +14722,11 @@
     body.innerHTML = '<tr class="empty-row"><td colspan="8">در حال بارگذاری…</td></tr>';
     SadaAttendance.api('attendance/classes/?' + new URLSearchParams({ term, branch: (ROLE === 'officer' && !MULTI) ? '' : branch })).then(({ res, data }) => {
       if(!res.ok){ body.innerHTML = `<tr class="empty-row"><td colspan="8">${esc(data.detail || 'خطا در دریافت کلاس‌ها')}</td></tr>`; return; }
-      if(!data.length){ body.innerHTML = '<tr class="empty-row"><td colspan="8">در این دوره کلاسی ثبت نشده است</td></tr>'; return; }
-      body.innerHTML = data.map((c, i) => `<tr><td>${fa(i + 1)}</td><td>${esc(c.name)}</td><td>${esc(c.department_name)}</td><td>${c.term_label ? fa(c.term_label) : '—'}</td><td>${esc(c.teacher_name || '—')}</td><td>${fa(c.students)}</td><td>${c.sessions ? fa(c.sessions) : '—'}</td>
+      if(!data.length){ fillDepts([]); body.innerHTML = '<tr class="empty-row"><td colspan="8">در این دوره کلاسی ثبت نشده است</td></tr>'; return; }
+      fillDepts(data);
+      const dep = $('attDeptSel').value;
+      const rows = dep ? data.filter(c => c.department_name === dep) : data;
+      body.innerHTML = rows.map((c, i) => `<tr><td>${fa(i + 1)}</td><td>${esc(c.name)}</td><td>${esc(c.department_name)}</td><td>${c.term_label ? fa(c.term_label) : '—'}</td><td>${esc(c.teacher_name || '—')}</td><td>${fa(c.students)}</td><td>${c.sessions ? fa(c.sessions) : '—'}</td>
         <td><button type="button" class="btn-primary" data-att="${c.id}" style="padding:6px 12px;font-size:12.5px;">حضور و غیاب</button>
             <button type="button" class="btn-ghost" data-rep="${c.id}" style="padding:6px 12px;font-size:12.5px;">گزارش</button></td></tr>`).join('');
       body.querySelectorAll('[data-att]').forEach(b => b.addEventListener('click', () => SadaAttendance.open(Number(b.dataset.att), false)));
@@ -14746,6 +14757,7 @@
   }
   $('attYearSel').addEventListener('change', () => { fillTerms(); loadClasses(); });
   $('attTermSel').addEventListener('change', loadClasses);
+  $('attDeptSel').addEventListener('change', loadClasses);
   $('attBranchSel').addEventListener('change', loadClasses);
   document.querySelectorAll('[data-goto="attendance"]').forEach(el => el.addEventListener('click', init));
 })();

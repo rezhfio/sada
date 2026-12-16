@@ -1223,8 +1223,11 @@
   /* پنجره‌ی «دسترسی‌های خاص»: درخت دسترسی‌ها */
   #accessModalOverlay .modal-box{max-width:660px;width:100%;max-height:92vh;display:flex;flex-direction:column;}
   #accessModalOverlay .modal-body{overflow-y:auto;min-height:0;}
-  .perm-branches{border:1px solid #e3ebeb;border-radius:12px;padding:12px 14px;margin-bottom:14px;background:#f8fbfb;}
-  .perm-branches-title{font-size:13.5px;font-weight:800;color:var(--teal-dark);margin-bottom:4px;}
+  .perm-branches{border:1px solid #e3ebeb;border-radius:12px;padding:6px 12px;margin-bottom:8px;}
+  .perm-branches-title{font-size:13px;font-weight:700;color:#33474a;flex:1;min-width:0;padding:5px 0;line-height:1.8;}
+  .perm-branches-count.has-sel{color:var(--teal-dark);font-weight:700;}
+  .perm-branches-body{display:none;padding:2px 0 8px;}
+  .perm-branches.is-open .perm-branches-body, .perm-branches.is-searching .perm-branches-body{display:block;}
   .perm-branches-hint{font-size:12px;color:#5c6f72;line-height:1.9;margin:0 0 8px;}
   .perm-branches .dept-branch-checklist{background:#fff;max-height:180px;}
   .perm-toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;}
@@ -2171,11 +2174,12 @@
         </button>
       </div>
       <div class="page-title">حضور و غیاب آنلاین</div>
-      <div class="page-sub">شعبه، سال و دوره را انتخاب کنید؛ سپس برای هر کلاس حضور دانش‌پژوهان را به‌ازای هر جلسه ثبت کنید.</div>
+      <div class="page-sub">شعبه، سال و دوره را انتخاب کنید و در صورت نیاز کلاس‌ها را به یک دپارتمان محدود کنید؛ سپس برای هر کلاس حضور دانش‌پژوهان را به‌ازای هر جلسه ثبت کنید.</div>
       <div style="display:flex;gap:12px;flex-wrap:wrap;margin:0 0 14px;">
         <div class="field" id="attBranchField" style="min-width:200px;"><label>شعبه</label><select id="attBranchSel"></select></div>
         <div class="field" style="min-width:140px;"><label>سال</label><select id="attYearSel"></select></div>
         <div class="field" style="min-width:140px;"><label>دوره</label><select id="attTermSel"></select></div>
+        <div class="field" style="min-width:200px;"><label>دپارتمان</label><select id="attDeptSel"><option value="">همه‌ی دپارتمان‌ها</option></select></div>
       </div>
       <div class="table-wrap">
         <table class="hr-table">
@@ -4205,9 +4209,15 @@
         <button type="button" class="btn-ghost" id="accessCloseAll">بستن همه</button>
       </div>
       <div class="perm-branches" id="accessBranchesBox">
-        <div class="perm-branches-title">شعب اضافی</div>
-        <p class="perm-branches-hint">این مسئول علاوه بر شعبه‌ی خودش، به شعبه‌هایی که اینجا تیک بزنید هم دسترسی پیدا می‌کند. اگر بیش از یک شعبه داشته باشد، در پنلش برای هر بخش پنجره‌ی انتخاب شعبه باز می‌شود. بدون تیک، فقط به شعبه‌ی خودش دسترسی دارد.</p>
-        <div class="dept-branch-checklist" id="accessBranches"></div>
+        <div class="perm-row">
+          <span class="perm-branches-title">شعب اضافی</span>
+          <span class="perm-count perm-branches-count" id="accessBranchesCount">بدون شعبه‌ی اضافی</span>
+          <button type="button" class="perm-expand" id="accessBranchesToggle" aria-expanded="false">جزئیات ▾</button>
+        </div>
+        <div class="perm-branches-body">
+          <p class="perm-branches-hint">این مسئول علاوه بر شعبه‌ی خودش، به شعبه‌هایی که اینجا تیک بزنید هم دسترسی پیدا می‌کند. اگر بیش از یک شعبه داشته باشد، در پنلش برای هر بخش پنجره‌ی انتخاب شعبه باز می‌شود. بدون تیک، فقط به شعبه‌ی خودش دسترسی دارد.</p>
+          <div class="dept-branch-checklist" id="accessBranches"></div>
+        </div>
       </div>
       <div id="accessChecklist"></div>
     </div>
@@ -5339,6 +5349,21 @@
   const accessSearch = document.getElementById('accessSearch');
   const accessSaveBtn = document.getElementById('accessModalSave');
   const accessBranchesBox = document.getElementById('accessBranches');
+  const accessBranchesGroup = document.getElementById('accessBranchesBox');
+  const accessBranchesToggle = document.getElementById('accessBranchesToggle');
+  function updateBranchesCount(){
+    const n = accessBranchesBox.querySelectorAll('input[type="checkbox"]:checked').length;
+    const badge = document.getElementById('accessBranchesCount');
+    badge.textContent = n ? `${toPersianDigits(n)} شعبه انتخاب‌شده` : 'بدون شعبه‌ی اضافی';
+    badge.classList.toggle('has-sel', n > 0);
+  }
+  function setBranchesOpen(open){
+    accessBranchesGroup.classList.toggle('is-open', open);
+    accessBranchesToggle.textContent = open ? 'بستن جزئیات ▴' : 'جزئیات ▾';
+    accessBranchesToggle.setAttribute('aria-expanded', String(open));
+  }
+  accessBranchesToggle.addEventListener('click', function(){ setBranchesOpen(!accessBranchesGroup.classList.contains('is-open')); });
+  accessBranchesBox.addEventListener('change', updateBranchesCount);
 
   // شعب اضافی: همه‌ی شعبه‌ها به‌جز شعبه‌ی خودِ مسئول (+ شعب ذخیره‌شده‌ای که دیگر در فهرست نیستند، تا بشود برشان داشت)
   function renderAccessBranches(ownBranch, extra){
@@ -5347,10 +5372,12 @@
     (extra || []).forEach(n => { if(!names.some(x => same(x, n))) names.push(n); });
     if(!names.length){
       accessBranchesBox.innerHTML = '<div class="no-match">شعبه‌ی دیگری ثبت نشده است</div>';
+      updateBranchesCount();
       return;
     }
     accessBranchesBox.innerHTML = names.map(n =>
       `<label><input type="checkbox" value="${annEsc(n)}"${(extra || []).some(x => same(x, n)) ? ' checked' : ''}><span>${annEsc(n)}</span></label>`).join('');
+    updateBranchesCount();
   }
 
   // یک گره از درخت دسترسی (با زیرشاخه‌هایش)
@@ -5423,7 +5450,10 @@
     const norm = s => (s || '').replace(/[\u200c\u0654\s]/g, '').replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/سؤ/g, 'سو');
     const q = norm(accessSearch.value);
     accessList.classList.toggle('is-searching', !!q);
-    accessBranchesBox.querySelectorAll('label').forEach(function(l){ l.style.display = !q || norm(l.textContent).includes(q) ? '' : 'none'; });
+    let branchHits = 0;
+    accessBranchesBox.querySelectorAll('label').forEach(function(l){ const ok = !q || norm(l.textContent).includes(q); if(ok) branchHits++; l.style.display = ok ? '' : 'none'; });
+    accessBranchesGroup.classList.toggle('is-searching', !!q && branchHits > 0);
+    accessBranchesGroup.style.display = (!q || branchHits > 0 || norm('شعب اضافی').includes(q)) ? '' : 'none';
     // از برگ‌ها به بالا: گره دیده می‌شود اگر خودش، بالادستش یا یکی از زیرشاخه‌هایش منطبق باشد
     const nodes = Array.from(accessList.querySelectorAll('.perm-node'));
     const own = node => norm(node.querySelector(':scope > .perm-row label span').textContent).includes(q);
@@ -5445,8 +5475,10 @@
     document.getElementById('accessModalTitle').textContent = `دسترسی‌های «${e.name}»`;
     accessSearch.value = '';
     accessList.classList.remove('is-searching');
+    accessBranchesGroup.classList.remove('is-searching'); accessBranchesGroup.style.display = ''; setBranchesOpen(false);
     accessList.innerHTML = '<p class="no-match">در حال دریافت…</p>';
     accessBranchesBox.innerHTML = '<div class="no-match">در حال دریافت…</div>';
+    updateBranchesCount();
     accessSaveBtn.disabled = true;
     accessOverlay.classList.add('open');
     fetch(`${API_BASE_URL}/core/staff/${id}/access/`, { credentials: 'include' })
@@ -14486,6 +14518,13 @@
     const list = y ? TERMS.filter(t => t.year === y).sort((a, b) => a.order - b.order) : [];
     $('attTermSel').innerHTML = '<option value="">همه‌ی دوره‌ها</option>' + list.map(t => `<option value="${t.id}">دوره ${fa(String(t.order).padStart(2, '0'))}</option>`).join('');
   }
+  // دپارتمان‌ها از خودِ کلاس‌های بارگذاری‌شده ساخته می‌شوند (فقط دپارتمان‌هایی که در این شعبه/دوره کلاس دارند)
+  function fillDepts(list){
+    const sel = $('attDeptSel'), keep = sel.value;
+    const deps = [...new Set(list.map(c => c.department_name).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fa'));
+    sel.innerHTML = '<option value="">همه‌ی دپارتمان‌ها</option>' + deps.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
+    sel.value = deps.includes(keep) ? keep : '';
+  }
   function loadClasses(){
     const body = $('attClassBody');
     const term = $('attTermSel').value, branch = $('attBranchSel').value;
@@ -14493,8 +14532,11 @@
     body.innerHTML = '<tr class="empty-row"><td colspan="8">در حال بارگذاری…</td></tr>';
     SadaAttendance.api('attendance/classes/?' + new URLSearchParams({ term, branch: ROLE === 'officer' ? '' : branch })).then(({ res, data }) => {
       if(!res.ok){ body.innerHTML = `<tr class="empty-row"><td colspan="8">${esc(data.detail || 'خطا در دریافت کلاس‌ها')}</td></tr>`; return; }
-      if(!data.length){ body.innerHTML = '<tr class="empty-row"><td colspan="8">در این دوره کلاسی ثبت نشده است</td></tr>'; return; }
-      body.innerHTML = data.map((c, i) => `<tr><td>${fa(i + 1)}</td><td>${esc(c.name)}</td><td>${esc(c.department_name)}</td><td>${c.term_label ? fa(c.term_label) : '—'}</td><td>${esc(c.teacher_name || '—')}</td><td>${fa(c.students)}</td><td>${c.sessions ? fa(c.sessions) : '—'}</td>
+      if(!data.length){ fillDepts([]); body.innerHTML = '<tr class="empty-row"><td colspan="8">در این دوره کلاسی ثبت نشده است</td></tr>'; return; }
+      fillDepts(data);
+      const dep = $('attDeptSel').value;
+      const rows = dep ? data.filter(c => c.department_name === dep) : data;
+      body.innerHTML = rows.map((c, i) => `<tr><td>${fa(i + 1)}</td><td>${esc(c.name)}</td><td>${esc(c.department_name)}</td><td>${c.term_label ? fa(c.term_label) : '—'}</td><td>${esc(c.teacher_name || '—')}</td><td>${fa(c.students)}</td><td>${c.sessions ? fa(c.sessions) : '—'}</td>
         <td><button type="button" class="btn-primary" data-att="${c.id}" style="padding:6px 12px;font-size:12.5px;">حضور و غیاب</button>
             <button type="button" class="btn-ghost" data-rep="${c.id}" style="padding:6px 12px;font-size:12.5px;">گزارش</button></td></tr>`).join('');
       body.querySelectorAll('[data-att]').forEach(b => b.addEventListener('click', () => SadaAttendance.open(Number(b.dataset.att), false)));
@@ -14519,6 +14561,7 @@
   }
   $('attYearSel').addEventListener('change', () => { fillTerms(); loadClasses(); });
   $('attTermSel').addEventListener('change', loadClasses);
+  $('attDeptSel').addEventListener('change', loadClasses);
   $('attBranchSel').addEventListener('change', loadClasses);
   document.querySelectorAll('[data-goto="attendance"]').forEach(el => el.addEventListener('click', init));
 })();
