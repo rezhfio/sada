@@ -287,6 +287,12 @@ def analytics(request: Request, db: Session = Depends(get_db), p: Principal = De
         type_count[c.class_type] += 1
     by_type = sorted(type_count.items(), key=lambda kv: (-kv[1], kv[0] or ''))
     enr_by_type = sorted(enr_type_count.items(), key=lambda kv: (-kv[1], kv[0] or ''))
+    # نوع ثبت‌نام: حضوری / مجازی (از کلاس‌ها) و سمینار (از ثبت‌نام سمینارهای همین دوره و شعبه)
+    seminar_enr = (db.scalar(select(func.count(SeminarEnrollment.id)).where(
+        SeminarEnrollment.seminar_id.in_(sem_ids))) or 0) if sem_ids else 0
+    reg_types = [{'type': 'حضوری', 'count': enr_type_count.get('حضوری', 0)},
+                 {'type': 'مجازی', 'count': enr_type_count.get('مجازی', 0)},
+                 {'type': 'سمینار', 'count': seminar_enr}]
     scored = [e for e in enrs if not e.absent and e.score is not None]
     exam_classes = sum(1 for c in cls_rows if c.has_online_exam)
     score_sum = sum(e.score for e in scored)
@@ -370,6 +376,7 @@ def analytics(request: Request, db: Session = Depends(get_db), p: Principal = De
             'by_department': [{'name': n or '—', 'count': c} for n, c in by_dept],
             'classes_by_type': [{'type': t, 'count': c} for t, c in by_type],
             'enrollments_by_type': [{'type': t or '—', 'count': c} for t, c in enr_by_type],
+            'registration_types': reg_types,
         },
         'people': {
             'members_total': members_total,

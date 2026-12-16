@@ -12723,6 +12723,13 @@
           <div class="an-donut-wrap"><div id="anTypeDonut"></div><div class="an-legend" id="anTypeLegend" style="flex-direction:column;margin-top:0;gap:10px;"></div></div>
         </div>
       </div>
+      <div class="an-grid c2">
+        <div class="an-card">
+          <h4>نوع ثبت‌نام</h4>
+          <div class="an-sub" id="anRegTypeSub">سهم ثبت‌نام‌های حضوری، مجازی و سمینار از کل ثبت‌نام‌ها</div>
+          <div class="an-donut-wrap"><div id="anRegTypeDonut"></div><div class="an-legend" id="anRegTypeLegend" style="flex-direction:column;margin-top:0;gap:10px;"></div></div>
+        </div>
+      </div>
 
 
       <div class="an-section-title">دانش‌پژوهان و مدرسین <button class="an-xl" type="button" data-an-xl="people"><svg viewBox="0 0 24 24"><path d="M12 3v12m0 0l-4-4m4 4l4-4"></path><path d="M4 17v3h16v-3"></path></svg>خروجی اکسل</button></div>
@@ -12818,6 +12825,22 @@
       ? typeParts.map(p => `<span class="k"><i class="sw" style="background:${p.color}"></i>${anEsc(p.name)}: <b>${anFa(p.value)}</b></span>`).join('')
       : '<span class="an-empty" style="padding:0">داده‌ای ثبت نشده</span>';
 
+    // نوع ثبت‌نام: حضوری / مجازی / سمینار (ملی: همه‌ی شعب؛ در غیر این صورت فقط شعبه‌ی انتخاب‌شده، در دوره‌ی انتخاب‌شده)
+    (function(){
+      const rc = { 'حضوری': '#2a78d6', 'مجازی': '#eb6834', 'سمینار': '#8a56c9' };
+      const parts = (det.registration_types || []).map(t => ({ name: t.type, value: t.count, color: rc[t.type] || '#1baf7a' }));
+      const tot = parts.reduce((s, p) => s + p.value, 0);
+      document.getElementById('anRegTypeSub').textContent = 'سهم ثبت‌نام‌های حضوری، مجازی و سمینار از کل ثبت‌نام‌ها — ' + (isNat ? 'ملی (همه‌ی شعب)' : 'شعبه‌ی ' + anEsc(d.scope.branch));
+      if(!tot){
+        document.getElementById('anRegTypeDonut').innerHTML = '';
+        document.getElementById('anRegTypeLegend').innerHTML = '<span class="an-empty" style="padding:0">در این دوره ثبت‌نامی وجود ندارد.</span>';
+        return;
+      }
+      anDonut(document.getElementById('anRegTypeDonut'), parts, anFa(tot), 'ثبت‌نام');
+      document.getElementById('anRegTypeLegend').innerHTML = parts.map(p =>
+        `<span class="k"><i class="sw" style="background:${p.color}"></i>${anEsc(p.name)}: <b>${anFa(p.value)}</b> (${toPersianDigits(Math.round(p.value * 100 / tot))}٪)</span>`).join('');
+    })();
+
     const fbChart = document.getElementById('anFbChart');
     if(fb.monthly.every(m => m.complaint + m.suggestion === 0)) fbChart.innerHTML = '<div class="an-empty">در این دوره انتقاد یا پیشنهادی ثبت نشده است.</div>';
     else anLineChart(fbChart, fb.monthly.map(m => m.label), [
@@ -12891,6 +12914,7 @@
       distribution: () => [
         { name: 'ثبت‌نام به تفکیک دپارتمان', widths: [30, 14], aoa: [['دپارتمان', 'ثبت‌نام']].concat(det.by_department.map(i => [i.name, i.count])) },
         { name: 'نوع برگزاری', widths: [20, 14], aoa: [['نوع برگزاری', 'ثبت‌نام']].concat(det.enrollments_by_type.map(t => [t.type, t.count])) },
+        { name: 'نوع ثبت‌نام', widths: [20, 14], aoa: [['نوع ثبت‌نام', 'تعداد']].concat((det.registration_types || []).map(t => [t.type, t.count])) },
       ],
       people: () => [
         { name: 'دانش‌پژوهان و مدرسین', widths: [36, 16], aoa: anKV([
