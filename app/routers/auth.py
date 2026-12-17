@@ -23,7 +23,7 @@ from ..auth import CSRF_COOKIE, SESSION_COOKIE, Principal, current_principal, lo
 from ..db import get_db
 from ..models import Employee, EmployeeOTPCode, Member, OTPCode, User
 from ..permissions import ROLE_MANAGER, ROLE_OFFICER, STAFF_ROLES, employee_branches
-from ..security import check_password, make_password, make_session
+from ..security import VAULT_EXCLUDED_ROLES, check_password, make_password, make_session, set_user_password, vault_decrypt, vault_encrypt
 from ..sections import denied_permissions
 from ..sms import send_sms
 
@@ -101,6 +101,11 @@ def authenticate(db: Session, username: str, password: str):
                 return load_principal(db, u.id)
     user = db.scalars(select(User).where(User.username == username)).first()
     if user is not None and user.is_active and check_password(password, user.password):
+        # کارکنان (غیر مدیر کل): نسخه‌ی رمزنگاری‌شده‌ی رمز هنگام ورود به‌روز می‌شود تا مدیر کل رمز فعلی را ببیند
+        emp = db.scalars(select(Employee).where(Employee.user_id == user.id)).first()
+        if emp is not None and emp.role not in VAULT_EXCLUDED_ROLES and vault_decrypt(user.password_vault) != password:
+            user.password_vault = vault_encrypt(password)
+            db.flush()
         return load_principal(db, user.id)
     return None
 
@@ -337,7 +342,7 @@ async def teacher_forgot_confirm(request: Request, db: Session = Depends(get_db)
                              'کد وارد‌شده نامعتبر یا منقضی‌شده است.', 400)
     otp.is_used = True
     user = db.get(User, employee.user_id)
-    user.password = make_password(new_password)
+    set_user_password(user, new_password, vault=employee.role not in VAULT_EXCLUDED_ROLES)
     db.commit()
     throttle.succeed(request, ctx, 'password_reset', 'رمز عبور با کد پیامکی تغییر کرد (مدرس)', load_principal(db, user.id))
     return {'detail': 'رمز عبور با موفقیت تغییر کرد. حالا می‌توانید وارد شوید.'}

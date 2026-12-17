@@ -66,6 +66,8 @@ class User(Base):
     date_joined: Mapped[datetime.datetime] = mapped_column(DateTime, nullable=False, default=_now, info={'label': 'تاریخ پیوستن', 'pos': 10})
     first_name: Mapped[str] = mapped_column(String(150), nullable=False, default='', info={'label': 'نام', 'pos': 5})
     last_login: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime, info={'label': 'آخرین ورود', 'pos': 2})
+    # نسخه‌ی رمزنگاری‌شده‌ی رمز (فقط کارکنان غیر مدیر کل) تا مدیر کل بتواند ببیند
+    password_vault: Mapped[Optional[str]] = mapped_column(Text, info={'label': 'نسخه‌ی قابل‌نمایش رمز', 'pos': 11})
 
 
 

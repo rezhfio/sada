@@ -6,17 +6,17 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .models import Employee, Member, TeacherApplicant, User
-from .security import make_password
+from .security import make_password, vault_encrypt
 
 
 class ApprovalError(Exception):
     """وقتی تأیید درخواست یا ساخت حساب ممکن نیست (مثلاً نام کاربری تکراری)."""
 
 
-def create_user(db: Session, username, password, first_name='', last_name='') -> User:
-    """ساخت حساب ورود با رمز هش‌شده."""
+def create_user(db: Session, username, password, first_name='', last_name='', vault=False) -> User:
+    """ساخت حساب ورود با رمز هش‌شده (vault=True: نسخه‌ی رمزنگاری‌شده‌ی قابل‌نمایش برای مدیر کل هم ذخیره شود)."""
     user = User(username=username, password=make_password(password), first_name=first_name, last_name=last_name,
-                email='', is_active=True)
+                email='', is_active=True, password_vault=vault_encrypt(password) if vault else None)
     db.add(user)
     db.flush()
     return user
@@ -56,7 +56,7 @@ def approve_teacher_applicant(db: Session, applicant: TeacherApplicant, username
     if not re.fullmatch(r'[A-Za-z0-9_.-]+', username):
         raise ApprovalError('نام کاربری فقط می‌تواند شامل حروف/رقم انگلیسی و . _ - باشد.')
     ensure_username_available(db, username)
-    user = create_user(db, username, password, applicant.first_name, applicant.last_name)
+    user = create_user(db, username, password, applicant.first_name, applicant.last_name, vault=True)
     employee = Employee(
         user_id=user.id, name=f'{applicant.first_name} {applicant.last_name}'.strip(), role='مدرس',
         depts=applicant.depts or [], reqtype=applicant.reqtype or [], branch=applicant.branch,

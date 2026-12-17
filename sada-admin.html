@@ -910,6 +910,11 @@
     display:none;align-items:center;justify-content:center;z-index:200;padding:16px;
   }
   .modal-overlay.open{display:flex;}
+  .pw-box{max-width:440px;}
+  .pw-row{display:flex;align-items:center;gap:8px;margin-bottom:12px;}
+  .pw-row label{width:78px;font-size:12.5px;color:#5c6f72;font-weight:600;flex-shrink:0;}
+  .pw-val{flex:1;min-width:0;width:100%;outline:none;direction:ltr;text-align:left;font-family:Consolas,Menlo,monospace;font-size:15px;font-weight:700;color:var(--teal-dark);background:#f4f8f8;border:1px solid #dde8e8;border-radius:10px;padding:9px 12px;user-select:all;word-break:break-all;}
+  .pw-note{font-size:12px;color:#6b7c7e;line-height:1.9;margin-top:6px;}
   .modal-box{
     background:#fff;border-radius:16px;max-width:520px;width:100%;
     max-height:90vh;overflow-y:auto;
@@ -5406,6 +5411,10 @@
             <button class="icon-btn" title="ویرایش" onclick="openEditEmp(${e.id})">
               <svg viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
             </button>` : ''}
+            ${(e.role !== 'مدیر کل') ? `
+            <button class="icon-btn" title="مشاهده‌ی رمز عبور" onclick="showEmployeePassword(${e.id})">
+              <svg viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3L21 2m-4 4l3 3m-6-1l2 2"/></svg>
+            </button>` : ''}
             ${(e.canManage && e.role === 'مسئول آموزش') ? `
             <button class="icon-btn" title="دسترسی‌های خاص (باز/بسته‌کردن بخش‌ها)" onclick="openManagerAccess(${e.id})">
               <svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
@@ -5614,6 +5623,52 @@
     return `<span class="dept-tag">${types[0]}</span>`;
   }
 
+  // مشاهده‌ی رمز فعلی مسئول آموزش/مدرس (فقط مدیر کل؛ هر مشاهده در لاگ ثبت می‌شود)
+  function showEmployeePassword(id){
+    fetch(`${API_BASE_URL}/core/employees/${id}/password/`, { credentials: 'include' })
+      .then(async res => { const d = await res.json().catch(() => ({})); if(!res.ok) throw new Error(d.detail || 'خطا در دریافت رمز'); return d; })
+      .then(d => {
+        const ov = document.createElement('div');
+        ov.className = 'modal-overlay open';
+        const box = document.createElement('div'); box.className = 'modal-box pw-box'; ov.appendChild(box);
+        const head = document.createElement('div'); head.className = 'modal-head';
+        const h = document.createElement('h3'); h.textContent = 'رمز عبور «' + (d.name || '') + '»';
+        const x = document.createElement('button'); x.className = 'modal-close'; x.type = 'button'; x.textContent = '×';
+        head.append(h, x); box.appendChild(head);
+        const body = document.createElement('div'); body.style.padding = '20px 22px'; box.appendChild(body);
+        const close = () => ov.remove();
+        x.onclick = close; ov.addEventListener('click', e => { if(e.target === ov) close(); });
+        const row = (label, value, copy) => {
+          const r = document.createElement('div'); r.className = 'pw-row';
+          const l = document.createElement('label'); l.textContent = label;
+          // input فقط‌خواندنی: مبدل ارقام فارسیِ صفحه به input دست نمی‌زند، پس رمز دقیقاً همان‌طور که هست نمایش داده می‌شود
+          const v = document.createElement('input'); v.type = 'text'; v.readOnly = true; v.className = 'pw-val'; v.value = value; v.addEventListener('focus', () => v.select()); v.setAttribute('autocomplete', 'off');
+          r.append(l, v);
+          if(copy){
+            const b = document.createElement('button'); b.type = 'button'; b.className = 'btn-ghost'; b.textContent = 'کپی';
+            b.onclick = () => { (navigator.clipboard ? navigator.clipboard.writeText(value) : Promise.reject()).then(() => showToast('کپی شد')).catch(() => showToast('کپی نشد؛ خودتان انتخاب کنید')); };
+            r.appendChild(b);
+          }
+          body.appendChild(r);
+        };
+        const note = text => { const n = document.createElement('div'); n.className = 'pw-note'; n.textContent = text; body.appendChild(n); };
+        if(d.reason === 'no_account'){
+          note('این کاربر هنوز حساب ورود ندارد.');
+        } else {
+          row('نام کاربری', d.username, true);
+          if(d.password){
+            row('رمز عبور', d.password, true);
+            note('این مشاهده در لاگ سیستم ثبت می‌شود.');
+          } else {
+            note('رمز این کاربر هنوز ثبت نشده است. بعد از اولین ورود کاربر، یا وقتی خودتان رمز جدید برایش تعیین کنید، اینجا نمایش داده می‌شود.');
+          }
+        }
+        document.body.appendChild(ov);
+      })
+      .catch(err => showToast(err.message || 'خطا در دریافت رمز'));
+  }
+  window.showEmployeePassword = showEmployeePassword;
+
   function renderTeachers(){
     const body = document.getElementById('empTableBodyTeachers');
     const q = (document.getElementById('empSearchTeachers').value || '').trim();
@@ -5638,6 +5693,9 @@
           <div class="row-actions">
             <button class="icon-btn" title="اطلاعات کامل" onclick="openTeacherInfoModal(${e.id})">
               <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+            </button>
+            <button class="icon-btn" title="مشاهده‌ی رمز عبور" onclick="showEmployeePassword(${e.id})">
+              <svg viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3L21 2m-4 4l3 3m-6-1l2 2"/></svg>
             </button>
             <button class="icon-btn" title="ویرایش" onclick="openTeacherEditModal(${e.id})">
               <svg viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>

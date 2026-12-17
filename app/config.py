@@ -26,6 +26,9 @@ _load_env()
 DATABASE_URL = os.environ.get('DATABASE_URL', 'postgresql+psycopg://sada:sada@localhost:5432/sada')
 # کلید امضای نشست/کوکی — حتماً در .env مقدار تصادفی بلند بگذارید
 SECRET_KEY = os.environ.get('SECRET_KEY', 'dev-insecure-change-me')
+# کلید رمزنگاریِ «نسخه‌ی قابل‌نمایش رمز» کارکنان (کلید Fernet؛ با: python -c "from cryptography.fernet import Fernet;print(Fernet.generate_key().decode())").
+# اگر خالی باشد از SECRET_KEY مشتق می‌شود. این کلید را از دیتابیس جدا نگه دارید.
+PASSWORD_VAULT_KEY = os.environ.get('PASSWORD_VAULT_KEY', '')
 # طول عمر نشست (ثانیه) — پیش‌فرض دو هفته مثل جنگو
 SESSION_AGE = int(os.environ.get('SESSION_AGE', 14 * 24 * 3600))
 # فقط روی HTTPS کوکی ارسال شود (در سرور واقعی True)

@@ -35,7 +35,7 @@ from ..permissions import (
     require_manager, require_staff, same_branch, staff_role,
 )
 from ..sections import ALL_KEYS, GRANT_KEYS, LABELS, PATHS, TREE, can, pack, require_perm, stored_denied, stored_grants
-from ..security import make_password
+from ..security import VAULT_EXCLUDED_ROLES, set_user_password, vault_decrypt
 from ..services import ApprovalError, approve_teacher_applicant, create_user, ensure_username_available
 from ..utils import gregorian_to_jalali
 
@@ -263,6 +263,24 @@ def employees_list(request: Request, role: str = '', db: Session = Depends(get_d
     return [_teacher_view(request, p, e, db) for e in _teachers_for(db, p, role or None)]
 
 
+@router.get('/employees/{pk}/password/')
+def employee_password_view(pk: str, request: Request, db: Session = Depends(get_db),
+                           p: Principal = Depends(require_manager)):
+    """نمایش رمز فعلی مسئول آموزش/مدرس؛ فقط برای «مدیر کل» (نه مسئول آموزشی که دسترسی گرفته). هر مشاهده در لاگ ثبت می‌شود."""
+    if staff_role(p) != ROLE_MANAGER:
+        raise detail_error('فقط مدیر کل می‌تواند رمز را ببیند.')
+    emp = _get_or_404(db, Employee, pk)
+    if emp.role in VAULT_EXCLUDED_ROLES:
+        raise detail_error('رمز مدیر کل قابل نمایش نیست.')
+    user = db.get(User, emp.user_id) if emp.user_id else None
+    if user is None:
+        return {'name': emp.name, 'username': None, 'password': None, 'reason': 'no_account'}
+    password = vault_decrypt(user.password_vault)
+    audit_mod.record(request, 'staff', 'password_view', f'مشاهده‌ی رمز عبور {emp.name}',
+                     target_type=emp.role, target_label=emp.name, branch=emp.branch)
+    return {'name': emp.name, 'username': user.username, 'password': password, 'reason': None if password else 'not_recorded'}
+
+
 @router.get('/employees/{pk}/')
 def employees_get(pk: str, request: Request, db: Session = Depends(get_db), p: Principal = Depends(require_staff)):
     return _teacher_view(request, p, _teacher_or_404(db, p, pk), db)
@@ -316,9 +334,9 @@ def _employee_update(request, pk, body, db, p, partial):
         if username_changed:
             user.username = username
         if password:
-            user.password = make_password(password)
+            set_user_password(user, password, vault=True)
     elif username and password:
-        user = create_user(db, username, password)
+        user = create_user(db, username, password, vault=True)
         emp.user_id = user.id
 
     for key, value in data.items():
@@ -554,7 +572,7 @@ def staff_create(request: Request, body: Body = Depends(read_body), db: Session 
     _ensure_password_strength(password)
     _ensure_username_format(username)
     _ensure_username(db, username)
-    user = create_user(db, username, password)
+    user = create_user(db, username, password, vault=data['role'] not in VAULT_EXCLUDED_ROLES)
     emp = Employee(user_id=user.id, name=data['name'], role=data['role'], branch=data.get('branch', ''),
                    phone=data['phone'])
     db.add(emp)
@@ -596,10 +614,10 @@ def _staff_update(request, pk, body, db, p, partial):
             _ensure_username(db, username, exclude_user_pk=user.id)
             user.username = username
         if password:
-            user.password = make_password(password)
+            set_user_password(user, password, vault=emp.role not in VAULT_EXCLUDED_ROLES)
     elif username and password:
         _ensure_username(db, username)
-        emp.user_id = create_user(db, username, password).id
+        emp.user_id = create_user(db, username, password, vault=emp.role not in VAULT_EXCLUDED_ROLES).id
 
     for key, value in data.items():
         setattr(emp, key, value)
@@ -882,7 +900,7 @@ def my_profile_patch(request: Request, body: Body = Depends(read_body), db: Sess
     if password:
         if len(password) < 6:
             return bad('رمز عبور باید حداقل ۶ کاراکتر باشد.')
-        user.password = make_password(password)
+        set_user_password(user, password, vault=emp.role not in VAULT_EXCLUDED_ROLES)
         changes.append({'field': 'رمز عبور', 'old': '', 'new': 'تغییر کرد'})
     if not changes:
         return bad('تغییری برای ذخیره وجود ندارد.')
