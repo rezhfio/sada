@@ -6,3 +6,4 @@ alembic==1.20.1
 itsdangerous==2.2.0
 python-multipart==0.0.32
 cryptography>=43
+segno>=1.6

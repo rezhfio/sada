@@ -817,3 +817,29 @@ class SectionAccess(Base):
     general_survey: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, info={'label': 'نظرسنجی‌های عمومی', 'pos': 9})
     placement_exam: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, info={'label': 'آزمون تعیین سطح', 'pos': 10})
     free_exam: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, info={'label': 'آزمون آزاد', 'pos': 11})
+
+
+class Certificate(Base):
+    """گواهینامه‌ی صادرشده + کد صحت‌سنجی (QR). مشخصات همان لحظه‌ی صدور ذخیره می‌شود تا با برگه‌ی چاپی یکی باشد."""
+    __tablename__ = 'class_management_certificate'
+    __table_args__ = (
+        UniqueConstraint('enrollment_id', name='uq_certificate_enrollment'),
+        UniqueConstraint('attempt_id', name='uq_certificate_attempt'),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, info={'label': 'ID', 'pos': 0})
+    code: Mapped[str] = mapped_column(String(14), nullable=False, unique=True, index=True, info={'label': 'کد صحت‌سنجی', 'pos': 1})
+    kind: Mapped[str] = mapped_column(String(10), nullable=False, default='class', info={'label': 'نوع', 'pos': 2})
+    enrollment_id: Mapped[Optional[int]] = mapped_column(ForeignKey('class_management_enrollment.id', ondelete='CASCADE'), info={'label': 'ثبت‌نام', 'pos': 3})
+    attempt_id: Mapped[Optional[int]] = mapped_column(ForeignKey('class_management_placementattempt.id', ondelete='CASCADE'), info={'label': 'آزمون آزاد', 'pos': 4})
+    member_id: Mapped[int] = mapped_column(ForeignKey('members_member.id', ondelete='CASCADE'), nullable=False, info={'label': 'دانش‌پژوه', 'pos': 5})
+    full_name: Mapped[str] = mapped_column(String(300), nullable=False, default='', info={'label': 'نام', 'pos': 6})
+    national_id: Mapped[str] = mapped_column(String(10), nullable=False, default='', info={'label': 'کد ملی', 'pos': 7})
+    course: Mapped[str] = mapped_column(String(300), nullable=False, default='', info={'label': 'عنوان دوره', 'pos': 8})
+    branch: Mapped[str] = mapped_column(String(100), nullable=False, default='', info={'label': 'شعبه', 'pos': 9})
+    class_type: Mapped[str] = mapped_column(String(50), nullable=False, default='', info={'label': 'نوع دوره', 'pos': 10})
+    hours: Mapped[Optional[int]] = mapped_column(Integer, info={'label': 'ساعت', 'pos': 11})
+    start_date: Mapped[Optional[str]] = mapped_column(String(20), info={'label': 'شروع', 'pos': 12})
+    end_date: Mapped[Optional[str]] = mapped_column(String(20), info={'label': 'پایان', 'pos': 13})
+    issued_at: Mapped[datetime.datetime] = mapped_column(DateTime, nullable=False, default=_now, info={'label': 'تاریخ صدور', 'pos': 14, 'auto': True})
+    revoked: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text('false'), info={'label': 'ابطال‌شده', 'pos': 15})

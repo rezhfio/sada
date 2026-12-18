@@ -34,6 +34,7 @@ from .routers import classmgmt_reports as classmgmt_reports_router
 from .routers import finance as finance_router
 from .routers import logs as logs_router
 from .routers import feedback as feedback_router
+from .routers import verify as verify_router
 from .routers import feedback_surveys as surveys_router
 from .routers import core as core_router
 from .routers import members as members_router
@@ -137,6 +138,7 @@ app.include_router(surveys_router.router)
 app.include_router(surveys_router.cert_router)
 app.include_router(surveys_router.general_router)
 app.include_router(feedback_router.router)
+app.include_router(verify_router.router)
 
 # نگاشت «مسیر تمیز» -> «فایل HTML» (همان نگاشت قبلی پروژه)
 FRONTEND_ROUTES = {
@@ -154,6 +156,7 @@ FRONTEND_ROUTES = {
     'rules': 'rules.html',
     'teacher-profile': 'teacher-profile.html',
     'student-panel': 'student-panel.html',
+    'verify': 'verify.html',
 }
 
 
@@ -174,6 +177,10 @@ for _route, _file in FRONTEND_ROUTES.items():
         # هم با اسلش آخر هم بدون آن
         app.add_api_route(f'/{_route}', _page(_file), methods=['GET'], include_in_schema=False)
         app.add_api_route(f'/{_route}/', _page(_file), methods=['GET'], include_in_schema=False)
+
+
+# صفحه‌ی تأیید صحت گواهینامه با کد در آدرس (QR): /verify/<کد>
+app.add_api_route('/verify/{code}', _page('verify.html'), methods=['GET'], include_in_schema=False)
 
 
 @app.get('/favicon.ico', include_in_schema=False)

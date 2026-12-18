@@ -29,6 +29,8 @@ SECRET_KEY = os.environ.get('SECRET_KEY', 'dev-insecure-change-me')
 # کلید رمزنگاریِ «نسخه‌ی قابل‌نمایش رمز» کارکنان (کلید Fernet؛ با: python -c "from cryptography.fernet import Fernet;print(Fernet.generate_key().decode())").
 # اگر خالی باشد از SECRET_KEY مشتق می‌شود. این کلید را از دیتابیس جدا نگه دارید.
 PASSWORD_VAULT_KEY = os.environ.get('PASSWORD_VAULT_KEY', '')
+# آدرس عمومی سایت برای QR گواهینامه، مثلاً https://sada.example.ir (خالی = از آدرسی که درخواست از آن آمده)
+PUBLIC_BASE_URL = os.environ.get('PUBLIC_BASE_URL', '').strip().rstrip('/')
 # طول عمر نشست (ثانیه) — پیش‌فرض دو هفته مثل جنگو
 SESSION_AGE = int(os.environ.get('SESSION_AGE', 14 * 24 * 3600))
 # فقط روی HTTPS کوکی ارسال شود (در سرور واقعی True)

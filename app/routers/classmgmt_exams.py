@@ -20,6 +20,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .. import audit as audit_mod
+from .. import certificates as certs
 from .. import section_access
 from ..auth import Principal, current_principal
 from ..common import TEHRAN, Body, read_body
@@ -486,7 +487,7 @@ def free_records(request: Request, db: Session = Depends(get_db), p: Principal |
 # گواهینامه‌ی آزمون آزاد
 # ===========================================================================
 @router.get('/free/certificate/{attempt_id:int}/')
-def free_certificate(attempt_id: int, db: Session = Depends(get_db), p: Principal | None = Depends(current_principal)):
+def free_certificate(attempt_id: int, request: Request, db: Session = Depends(get_db), p: Principal | None = Depends(current_principal)):
     if (r := _login(p)) is not None:
         return r
     member = member_of(p)
@@ -502,9 +503,11 @@ def free_certificate(attempt_id: int, db: Session = Depends(get_db), p: Principa
     fin = a.finished_at.replace(tzinfo=datetime.timezone.utc).astimezone(TEHRAN) if a.finished_at \
         else datetime.datetime.now(TEHRAN)
     jy, jm, jd = gregorian_to_jalali(fin.year, fin.month, fin.day)
+    date_text = f'{jy}/{jm:02d}/{jd:02d}'
     return _no_store({
         'attempt_id': a.id, 'course': a.lesson_name, 'department_name': a.department_name,
-        'branch': a.branch, 'class_type': 'آزمون آزاد', 'score': a.score, 'date': f'{jy}/{jm:02d}/{jd:02d}',
+        'branch': a.branch, 'class_type': 'آزمون آزاد', 'score': a.score, 'date': date_text,
+        **certs.cert_payload(request, certs.issue_for_free_attempt(db, member, a, date_text)),   # کد صحت‌سنجی + QR
     })
 
 

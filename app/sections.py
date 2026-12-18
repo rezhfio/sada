@@ -285,6 +285,7 @@ _RULES = [
     (_CM + r'enrollments/\d+/', _DEL, ('edu.classes.students.remove',)),
     (_CM + r'(placement|free)/records/', _GET, ('edu.records',)),
     (_CM + r'free/certificate/', _GET, ('edu.records.certificate',)),
+    (_CM + r'certificate/enrollment/', _GET, ('edu.records.certificate',)),
     (_CM + r'exam/reset/', _POST, ('edu.records.reset',)),
     # اعلان و اطلاعیه (نوع مخاطب اعلان داخل مسیر بررسی می‌شود)
     (_CM + r'notifications/sent/', _GET, ('notices.history',)),

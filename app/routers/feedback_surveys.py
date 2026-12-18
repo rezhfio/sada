@@ -22,6 +22,7 @@ from sqlalchemy import delete as sa_delete, func, select, update as sa_update
 from sqlalchemy.orm import Session
 
 from .. import audit as audit_mod
+from .. import certificates as certs
 from .. import section_access, vfields
 from ..auth import Principal, require_login
 from ..common import (
@@ -292,7 +293,7 @@ def my_status(db: Session = Depends(get_db), p: Principal = Depends(require_logi
 
 
 @cert_router.get('/certificate/{enrollment_id:int}/')
-def certificate(enrollment_id: int, db: Session = Depends(get_db), p: Principal = Depends(require_login)):
+def certificate(enrollment_id: int, request: Request, db: Session = Depends(get_db), p: Principal = Depends(require_login)):
     """اطلاعات مدرک؛ «قفل سمت سرور» نظرسنجی (نمره‌ی قبولی > ۷۴ و پر کردن نظرسنجی کلاس)."""
     member = _member_or_403(p, NOT_MEMBER_STATUS)
     enrollment = db.scalars(select(Enrollment).where(Enrollment.id == enrollment_id,
@@ -320,6 +321,7 @@ def certificate(enrollment_id: int, db: Session = Depends(get_db), p: Principal 
         'enrollment_id': enrollment.id, 'course': klass.name, 'branch': klass.branch,
         'class_type': klass.class_type, 'hours': duration_hours_raw(klass), 'score': enrollment.score,
         'term_year': getattr(term, 'year', None), 'term_order': getattr(term, 'order', None),
+        **certs.cert_payload(request, certs.issue_for_enrollment(db, member, enrollment, klass)),   # کد صحت‌سنجی + QR
     }
 
 
